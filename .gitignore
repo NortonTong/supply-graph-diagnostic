@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+data/focused_audit/
+results/final_paper/*
+figures/final_paper/*
+
+!results/final_paper/.gitkeep
+!figures/final_paper/.gitkeep

@@ -1,0 +1,21 @@
+{
+  "horizons": [7, 14, 30],
+  "lag_windows": [7, 14, 30],
+  "temporal_type": "unit",
+  "train_ratio": 0.6,
+  "validation_ratio": 0.2,
+  "test_ratio": 0.2,
+  "neighbor_lags": [1, 7, 14, 30],
+  "seeds": [0, 1, 2],
+  "tuning_seed": 0,
+  "bootstrap_replicates": 10000,
+  "bootstrap_block_length": 7,
+  "practical_improvement": 0.05,
+  "xgb_search": {
+    "max_depth": [3, 5, 7],
+    "learning_rate": [0.03, 0.07],
+    "min_child_weight": [1, 5],
+    "subsample": [0.8, 1.0],
+    "colsample_bytree": [0.8, 1.0]
+  }
+}
