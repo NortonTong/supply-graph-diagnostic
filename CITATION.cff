@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this code, framework, or processed results, please cite the FDSE 2026 paper."
+title: "Supply Graph Diagnostic"
+type: software
+authors:
+  - family-names: Tong
+    given-names: Thuan-Nguyen
+  - family-names: Pham
+    given-names: Le-Anh-Thuy
+  - family-names: Tran
+    given-names: Hung-Nghiep
+version: 1.0.0
+date-released: 2026-09-06
+repository-code: "https://github.com/UNKN-Lab/supply-graph-diagnostic"
+url: "https://github.com/UNKN-Lab/supply-graph-diagnostic"
+license: LGPL-2.1-or-later
+preferred-citation:
+  type: conference-paper
+  authors:
+    - family-names: Tong
+      given-names: Thuan-Nguyen
+    - family-names: Pham
+      given-names: Le-Anh-Thuy
+    - family-names: Tran
+      given-names: Hung-Nghiep
+  title: "Auditing Graph Signal in Supply-Chain Demand Forecasting: A Three-Level Diagnostic Framework and Case Study on the SG-24 Dataset"
+  year: 2026
+  collection-title: "Proceedings of FDSE 2026"
+  url: "https://github.com/UNKN-Lab/supply-graph-diagnostic"

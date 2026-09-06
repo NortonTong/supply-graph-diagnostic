@@ -3,6 +3,12 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+reviewer_revision_outputs/
+*.pt
+*.pth
+
+paper/tables/
+
 data/focused_audit/
 results/final_paper/*
 figures/final_paper/*

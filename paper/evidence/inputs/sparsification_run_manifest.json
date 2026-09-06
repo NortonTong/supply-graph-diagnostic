@@ -1,0 +1,61 @@
+{
+  "config_path": "focused_audit_config.json",
+  "densities": [
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "models": [
+    "xgb_static_graph",
+    "xgb_neighbor_graph"
+  ],
+  "outputs": {
+    "report": "reviewer_revision_outputs/full_grid_completion_no_stgcn/sparsification/sparsification_report.md",
+    "seed_metrics": "reviewer_revision_outputs/full_grid_completion_no_stgcn/sparsification/sparsification_seed_metrics.csv",
+    "summary": "reviewer_revision_outputs/full_grid_completion_no_stgcn/sparsification/sparsification_summary.csv"
+  },
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "settings": [
+    {
+      "horizon": 7,
+      "lag_window": 7
+    },
+    {
+      "horizon": 7,
+      "lag_window": 14
+    },
+    {
+      "horizon": 7,
+      "lag_window": 30
+    },
+    {
+      "horizon": 14,
+      "lag_window": 7
+    },
+    {
+      "horizon": 14,
+      "lag_window": 14
+    },
+    {
+      "horizon": 14,
+      "lag_window": 30
+    },
+    {
+      "horizon": 30,
+      "lag_window": 7
+    },
+    {
+      "horizon": 30,
+      "lag_window": 14
+    },
+    {
+      "horizon": 30,
+      "lag_window": 30
+    }
+  ]
+}

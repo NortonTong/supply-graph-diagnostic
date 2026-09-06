@@ -1,0 +1,38 @@
+{
+  "base_null_seed": 20260713,
+  "config_path": "focused_audit_config.json",
+  "config_sha256": "aaba86ba73c9e042d35f025b2dc097f4e2b7b81a49028b3d7fa0a7e322859b8a",
+  "kinds": [
+    "random",
+    "degree_preserving",
+    "permuted"
+  ],
+  "model_seeds": [
+    0,
+    1,
+    2
+  ],
+  "null_draws": 30,
+  "outputs": {
+    "distribution": "reviewer_completion_outputs/multi_null_controls/null_distribution_summary.csv",
+    "draw_summary": "reviewer_completion_outputs/multi_null_controls/null_draw_summary.csv",
+    "predictions": null,
+    "report": "reviewer_completion_outputs/multi_null_controls/multi_null_controls_report.md",
+    "seed_metrics": "reviewer_completion_outputs/multi_null_controls/null_seed_metrics.csv"
+  },
+  "projected_graph_sha256": "4cc0d2d61ffb82ade9e6198d81612342e581f67f28f67b4b9bbbee5c19c260cd",
+  "settings": [
+    {
+      "horizon": 7,
+      "lag_window": 30
+    },
+    {
+      "horizon": 14,
+      "lag_window": 30
+    },
+    {
+      "horizon": 30,
+      "lag_window": 7
+    }
+  ]
+}

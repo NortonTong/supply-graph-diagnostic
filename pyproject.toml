@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "supply-graph-diagnostic"
+version = "1.0.0"
+description = "Reproducible three-level audits of graph-derived information in SG-24 demand forecasting."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "LGPL-2.1-or-later"}
+authors = [
+  {name = "Thuan-Nguyen Tong"},
+  {name = "Le-Anh-Thuy Pham"},
+  {name = "Hung-Nghiep Tran"}
+]
+dependencies = [
+  "pandas>=2.1",
+  "numpy>=1.26",
+  "scikit-learn>=1.4",
+  "xgboost>=2.0",
+  "networkx>=3.2",
+  "pyarrow>=15",
+  "matplotlib>=3.8",
+  "shap>=0.45",
+  "statsmodels>=0.14"
+]
+
+[project.optional-dependencies]
+neural = ["torch>=2.2", "torch-geometric>=2.5"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

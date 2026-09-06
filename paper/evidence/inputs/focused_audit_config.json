@@ -1,0 +1,40 @@
+{
+  "horizons": [7, 14, 30],
+  "lag_windows": [7, 14, 30],
+  "temporal_type": "unit",
+  "train_ratio": 0.6,
+  "validation_ratio": 0.2,
+  "test_ratio": 0.2,
+  "neighbor_lags": [1, 7, 14, 30],
+  "seeds": [0, 1, 2],
+  "tuning_seed": 0,
+  "bootstrap_replicates": 10000,
+  "bootstrap_block_length": 7,
+  "practical_improvement": 0.05,
+  "fair_tuning_budget": 24,
+  "gnn_search": {
+    "hidden_channels": [32, 64, 128],
+    "learning_rate": [0.0005, 0.001, 0.003],
+    "weight_decay": [0.0, 0.0001],
+    "dropout": [0.0, 0.1],
+    "heads": [1, 2]
+  },
+  "spatiotemporal_gnn_search": {
+    "hidden_channels": [32, 64, 128],
+    "learning_rate": [0.0005, 0.001, 0.003],
+    "weight_decay": [0.0, 0.0001],
+    "dropout": [0.0, 0.1],
+    "k": [1, 2],
+    "kernel_size": [2, 3],
+    "batch_size": [8, 16]
+  },
+  "sparsification_densities": [0.25, 0.5, 0.75, 1.0],
+  "revision_output_root": "reviewer_revision_outputs",
+  "xgb_search": {
+    "max_depth": [3, 5, 7],
+    "learning_rate": [0.03, 0.07],
+    "min_child_weight": [1, 5],
+    "subsample": [0.8, 1.0],
+    "colsample_bytree": [0.8, 1.0]
+  }
+}

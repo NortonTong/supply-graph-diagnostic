@@ -1,0 +1,76 @@
+{
+  "config_path": "focused_audit_config.json",
+  "fair_tuning_budget": 24,
+  "models": [
+    "persistence",
+    "xgb_tabular",
+    "xgb_static_graph",
+    "xgb_neighbor_graph",
+    "graphsage",
+    "gat",
+    "dcrnn"
+  ],
+  "outputs": {
+    "best_by_horizon": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_best_by_horizon.csv",
+    "best_by_horizon_summary": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_best_by_horizon_summary.csv",
+    "best_configs": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_best_configs.csv",
+    "paired_inference": {
+      "best": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_best_by_horizon_paired.csv",
+      "manifest": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/paired_inference_manifest.json",
+      "report": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/paired_inference_report.md",
+      "setting": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_paired_inference.csv"
+    },
+    "report": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_report.md",
+    "seed_metrics": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_seed_metrics.csv",
+    "skipped": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_skipped_models.csv",
+    "summary": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_summary.csv",
+    "trials": "reviewer_revision_outputs/full_grid_completion_no_stgcn/fair_tuning/fair_tuning_trials.csv"
+  },
+  "pyg_epochs": 300,
+  "pyg_patience": 40,
+  "resume": false,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "settings": [
+    {
+      "horizon": 7,
+      "lag_window": 7
+    },
+    {
+      "horizon": 7,
+      "lag_window": 14
+    },
+    {
+      "horizon": 7,
+      "lag_window": 30
+    },
+    {
+      "horizon": 14,
+      "lag_window": 7
+    },
+    {
+      "horizon": 14,
+      "lag_window": 14
+    },
+    {
+      "horizon": 14,
+      "lag_window": 30
+    },
+    {
+      "horizon": 30,
+      "lag_window": 7
+    },
+    {
+      "horizon": 30,
+      "lag_window": 14
+    },
+    {
+      "horizon": 30,
+      "lag_window": 30
+    }
+  ],
+  "skipped_models": []
+}
