@@ -1,8 +1,5 @@
 """Registry and shared helpers for the added non-graph forecasting models.
 
-* ``xgb_calendar``: the tabular XGBoost reference plus known-future target-date calendar
-  and weekday-aligned history (``train_xgb_calendar``; equal budget in
-  ``run_fair_tuning_calendar``).
 * ``chronos2`` and ``tabpfn_ts``: zero-shot, covariate-aware time-series foundation
   models (``train_foundation_models``).
 
@@ -24,7 +21,7 @@ from focused_audit.common import OUT, ROOT, file_sha256, model_dir, prediction_p
 
 PREDICTION_KEYS = ["node_id", "forecast_origin", "target_date", "horizon", "lag_window", "split"]
 PREDICTION_COLUMNS = PREDICTION_KEYS + ["seed", "model", "y_true", "y_pred"]
-ADDED_MODELS = ["xgb_calendar", "chronos2", "tabpfn_ts"]
+ADDED_MODELS = ["chronos2", "tabpfn_ts"]
 PAST_ONLY_COVARIATES = ("production", "delivery", "factory_issue")
 KNOWN_FUTURE_COVARIATES = ("public_holiday", "eid_holiday", "days_from_eid")
 

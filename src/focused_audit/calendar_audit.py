@@ -1,6 +1,6 @@
 """Calendar-augmented variant of the paper's audit, without changing the paper's code.
 
-The variant adds the ``xgb_calendar`` inputs to the paper's existing feature groups:
+The variant adds calendar features to the paper's existing feature groups:
 
 * target-date calendar (target weekday, month, public holiday, Eid holiday, days from
   Eid) -> ``calendar``, next to the origin weekday and month;

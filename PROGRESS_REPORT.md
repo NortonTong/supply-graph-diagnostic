@@ -31,7 +31,7 @@ The goal is to improve the accuracy of daily product-level sales-order forecasts
 | `chronos2` | Chronos-2 (pretrained transformer, zero-shot): sales history + other 3 operations + future calendar | median forecast |
 | `tabpfn_ts` | TabPFN-TS (pretrained, zero-shot): sales history + future calendar | median forecast |
 
-`xgb_calendar` is evaluated under both of the paper's contracts: fixed capacity (reusing the tabular tuning) and equal budget (24 trials, validation-selected lag).
+Calendar features are now fixed in every XGBoost variant (calendar pipeline). `xgb_calendar` is that pipeline's tabular XGBoost, tuned with the paper's 48-point grid on the calendar features and evaluated with the paper's full framework, including equal-budget tuning. **Chronos-2 v2** (zero-shot and LoRA fine-tuned, with attention groupings independent / all / group / sub-group and random-group nulls) is compared with `xgb_calendar` under a pre-registered plan (`PREREGISTRATION_CHRONOS2.md`).
 
 **B. Graph-aware models.** Each graph model is paired with a **no-graph twin** (same learner, inputs, configuration, and seeds, with the graph removed), so the paired error difference isolates the graph's contribution (Level 2). Each model also gets a usage diagnostic (Level 1) and null-graph controls (Level 3).
 
@@ -65,7 +65,7 @@ H=30 uses L=14, selected on validation in our rerun; the paper selected L=7.
 | Tabular XGBoost (paper: 378.4 / 359.6 / 398.3 at L=7) | 377.4 | 358.6 | 384.8 | - |
 | Static-graph XGBoost | 380.0 | 360.2 | 384.7 | -0.7% / -0.4% / 0.0% |
 | Neighbor-graph XGBoost | 380.7 | 366.8 | 383.6 | -0.9% / -2.3% / +0.3% |
-| `xgb_calendar` | 324.2 | 329.6 | 367.4 | +14.1% / +8.1% / +4.5% |
+| `xgb_calendar` (earlier version: reused the non-calendar tuning) | 324.2 | 329.6 | 367.4 | +14.1% / +8.1% / +4.5% |
 | `chronos2` (zero-shot) | 329.1 | **297.0** | **322.9** | +12.8% / **+17.2%** / **+16.1%** |
 
 The tabular baseline reproduces the paper closely at H=7 and H=14. On the paper's original split, a pilot found that adding the target-day calendar and weekday history to tabular XGBoost lowered MAE by 11.2%, 5.8%, and 7.3% at H = 7, 14, and 30, with the paired 95% interval below zero at H=7. Paired 95% intervals for the table above have not been computed yet. The remaining models have so far only passed end-to-end smoke tests on a tiny data slice: TabPFN-TS, both GNNs, the Chronos-2 and TabPFN graph variants with their twins and nulls, equal-budget tuning, and the calendar-augmented audit. Their full runs are planned on a GPU server.

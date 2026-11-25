@@ -138,17 +138,19 @@ See [EXPERIMENT_MANIFEST.md](EXPERIMENT_MANIFEST.md) and [paper/RESULTS.md](pape
 
 This replica adds models scored on the paper's identical rows, split, lag selection, and seeds, and evaluated with the paper's paired date-block inference:
 
-- `xgb_calendar`: tabular XGBoost plus known-future holiday and weekday fields of the target date and weekday-aligned history, evaluated under both the paper's fixed-capacity and equal-budget contracts.
-- `chronos2` and `tabpfn_ts`: zero-shot, covariate-aware time-series foundation models.
-- A calendar-augmented variant of the paper's audit: target-date calendar added to the `calendar` group and weekday-aligned history to `own_history` for all XGBoost treatments, run with the paper's unchanged code (`run_calendar_audit_experiment.py`).
+- **Calendar pipeline:** calendar features (target-date calendar in the `calendar` group, weekday-aligned history in `own_history`) are fixed in every XGBoost variant, and the paper's full framework is run on them with the paper's unchanged code. `xgb_calendar` is its tabular XGBoost.
+- **Chronos-2 v2** against `xgb_calendar`: zero-shot and LoRA fine-tuned, with graph-defined attention groupings, no-graph twins, random-group nulls, and a pre-registered comparison ([PREREGISTRATION_CHRONOS2.md](PREREGISTRATION_CHRONOS2.md)).
+- `chronos2` and `tabpfn_ts`: zero-shot, covariate-aware foundation models in the paper pipeline.
 - Graph models, each with a matched no-graph twin and null-graph controls: a hierarchical product-sub-group GNN with reconciliation (`hier_subgroup_gnn`), a relation-typed spatio-temporal GNN (`relational_stgnn`), Chronos-2 with attention limited to sub-groups (`chronos2_subgroup`), and Chronos-2 and TabPFN with and without the paper's graph-derived features (`chronos2_tabular`/`chronos2_neighbor_graph`, `tabpfn_tabular`/`tabpfn_static_graph`/`tabpfn_neighbor_graph`).
 
 ```bash
-python -m pip install -r requirements-foundation.txt
-python experiments/smoke_test_models.py            # every model end to end on a tiny slice (~1.5 min)
-python experiments/run_new_models_experiment.py    # full runs: use a workstation or server
-python experiments/run_graph_models_experiment.py
+python -m pip install -r requirements-chronos.txt      # calendar pipeline + Chronos-2 v2 (Windows and macOS)
+python experiments/smoke_test_models.py --calendar-only # calendar pipeline + Chronos-2 v2 on a tiny slice
+python experiments/run_calendar_audit_experiment.py     # full runs: use a workstation or server
+python experiments/run_chronos2_calendar_experiment.py
 ```
+
+See NEW_MODELS.md for the Windows and macOS quick start.
 
 See [NEW_MODELS.md](NEW_MODELS.md) for definitions, the availability contract, evaluation outputs, compute notes, and licences. The paper's code, data, and archived evidence are unchanged apart from an optional `FOCUSED_AUDIT_OUT` output-folder override.
 

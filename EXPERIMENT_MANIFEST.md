@@ -28,10 +28,10 @@ The verification script checks the published row counts, three-seed aggregation,
 | Equal-budget and GNN sensitivity | `focused_audit.run_fair_tuning_sensitivity` | trials, selections, paired comparisons, and manifests |
 | Graph-density sensitivity | `focused_audit.run_sparsification_experiment` | density-specific graphs, predictions, and summaries |
 | Final revision orchestration | `experiments/run_revision_sensitivity_experiments.py` | fair-tuning, GNN, density, and provenance outputs |
-| Added models (replica extension) | `experiments/run_new_models_experiment.py` | `xgb_calendar`, `chronos2`, `tabpfn_ts`, and `results/new_models/` paired inference and error profiles |
-| Equal-budget `xgb_calendar` (replica extension) | `focused_audit.run_fair_tuning_calendar` (or `run_new_models_experiment.py --equal-budget`) | equal-budget trials, selections, and paired best-by-horizon inference against `xgb_tabular` |
+| Added models (replica extension) | `experiments/run_new_models_experiment.py` | zero-shot `chronos2`, `tabpfn_ts` in the paper pipeline, and `results/new_models/` paired inference and error profiles |
 | Added graph models (replica extension) | `experiments/run_graph_models_experiment.py` | graph models, no-graph twins, null-graph draws, and `results/graph_models/` graph-effect, Level-1/2/3 audits |
-| Calendar-augmented audit variant (replica extension) | `experiments/run_calendar_audit_experiment.py` | paper's Level 1-3 audit with target calendar in `calendar` and weekday history in `own_history`, in `results/calendar_audit/` |
+| Calendar pipeline (replica extension) | `experiments/run_calendar_audit_experiment.py` | the paper's full framework (Levels 1-3, equal budget, folds, density, error profile) with calendar features fixed in every XGBoost variant; `xgb_calendar` = its tabular model; `results/calendar_audit/` |
+| Chronos-2 v2 vs `xgb_calendar` (replica extension) | `experiments/run_chronos2_calendar_experiment.py` | zero-shot and LoRA fine-tuned Chronos-2 with graph groupings, twins, nulls, and the pre-registered comparison in `results/calendar_audit/chronos2/` |
 | Smoke test of every added model | `experiments/smoke_test_models.py` | temporary end-to-end run on a tiny slice; no results |
 
 ## Frozen final contract

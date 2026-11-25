@@ -41,5 +41,27 @@
   "chronos2_groups": {
     "null_draws": 10,
     "check_atol": 0.05
+  },
+  "chronos2_calendar": {
+    "model_id": "amazon/chronos-2",
+    "quantile": 0.5,
+    "device": "auto",
+    "inference_batch_size": 1024,
+    "groupings": [
+      "independent",
+      "all",
+      "group",
+      "subgroup"
+    ],
+    "null_draws": 10,
+    "finetune": {
+      "mode": "lora",
+      "lora_r": 8,
+      "lora_alpha": 16,
+      "learning_rate": 1e-05,
+      "num_steps": 500,
+      "batch_size": 256,
+      "selection": "best validation loss, evaluated every 100 steps"
+    }
   }
 }

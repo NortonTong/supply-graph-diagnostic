@@ -77,17 +77,6 @@ class AddedModelContractTests(unittest.TestCase):
 
 
 
-class EqualBudgetContractTests(unittest.TestCase):
-    def test_calendar_tuning_reproduces_the_papers_trial_loop(self) -> None:
-        """Same trials, selection, and predictions as the paper's train_xgb_best (run in a fresh interpreter)."""
-        import subprocess
-
-        result = subprocess.run([sys.executable, str(ROOT / "tests" / "_equal_budget_check.py")], cwd=ROOT,
-                                capture_output=True, text=True, timeout=600)
-        self.assertEqual(result.returncode, 0, result.stdout[-2000:] + result.stderr[-2000:])
-        self.assertIn("OK", result.stdout)
-
-
 class CalendarVariantTests(unittest.TestCase):
     def test_augmented_store_extends_calendar_and_own_history_groups(self) -> None:
         from focused_audit import calendar_audit
@@ -128,6 +117,49 @@ class CalendarVariantTests(unittest.TestCase):
                 module.make_features = calendar_audit.PAPER_MAKE_FEATURES
         with self.assertRaises(RuntimeError):
             calendar_audit.require_variant_root()
+
+
+class ChronosCalendarTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.new_config = load_new_models_config()
+        cls.panel, _, _ = make_panel()
+        cls.nodes = sorted(cls.panel["node_id"].astype(str).unique())
+
+    def test_finetune_inputs_stop_at_split_and_declare_calendar_known(self) -> None:
+        from focused_audit.train_chronos2_calendar import CALENDAR_KEYS, training_inputs
+
+        end = pd.Timestamp("2023-05-12")
+        tasks = training_inputs(panel_wide(self.panel, self.nodes), self.nodes, end, self.new_config)
+        days = int((self.panel["date"] <= end).sum() / len(self.nodes))
+        self.assertEqual(len(tasks), 40)
+        for task in tasks:
+            self.assertEqual(len(task["target"]), days)
+            self.assertTrue(all(len(v) == days for v in task["past_covariates"].values()))
+            self.assertEqual(task["future_covariates"], {key: None for key in CALENDAR_KEYS})
+        changed = self.panel.copy()
+        changed.loc[changed["date"] > end, ["sales_order", "production", "delivery", "factory_issue"]] += 999999
+        again = training_inputs(panel_wide(changed, self.nodes), self.nodes, end, self.new_config)
+        for before, after in zip(tasks, again):
+            np.testing.assert_array_equal(before["target"], after["target"])
+
+    def test_groupings_are_partitions(self) -> None:
+        from focused_audit.train_chronos2_calendar import groupings
+
+        groups = groupings(self.nodes)
+        self.assertEqual(len(set(groups["independent"])), 40)
+        self.assertEqual(set(groups["all"]), {0})
+        self.assertEqual(sorted(np.bincount(groups["group"]).tolist()), [2, 7, 7, 10, 14])
+        self.assertEqual(len(set(groups["subgroup"])), 19)
+
+    def test_holm_and_pipeline_guard(self) -> None:
+        from focused_audit.evaluate_chronos2_calendar import holm
+        from focused_audit.train_chronos2_calendar import require_calendar_pipeline
+
+        np.testing.assert_array_equal(holm(np.array([0.01, 0.04, 0.03, 0.5])), [True, False, False, False])
+        np.testing.assert_array_equal(holm(np.array([0.001, 0.01, 0.02])), [True, True, True])
+        with self.assertRaises((FileNotFoundError, RuntimeError)):
+            require_calendar_pipeline()  # the paper's default folder is not the calendar pipeline
 
 
 if __name__ == "__main__":
