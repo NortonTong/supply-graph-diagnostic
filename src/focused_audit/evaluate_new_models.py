@@ -4,8 +4,6 @@
   seed-averaged by product-date, with the 7-date circular block bootstrap
   (``paired_inference.paired_inference_by_setting``); ``supported`` uses the paper's
   rule (interval below zero and at least the configured 5% practical gain).
-* Incremental foundation-model value: ``fm_calendar_ensemble`` against
-  ``calendar_ensemble`` on the same rows and bootstrap.
 * Error profile: the paper's Table-4 metrics (MAE, RMSE, bias, MedAE, P90AE,
   MASE/RMSSE, macro MAE, product win rate) via ``build_disaggregated_error_tables``.
 
@@ -22,32 +20,15 @@ import pandas as pd
 
 from focused_audit.build_disaggregated_error_tables import disaggregated_metrics, load_predictions, markdown_table, selected_lags
 from focused_audit.common import OUT, ROOT, Config, config_path, prediction_path, refuse_overwrite, write_json
-from focused_audit.new_models import COMPONENT_MODELS, ENSEMBLE_MODELS
-from focused_audit.paired_inference import paired_errors, paired_inference_by_setting, summarize_pair
+from focused_audit.new_models import ADDED_MODELS
+from focused_audit.paired_inference import paired_inference_by_setting
 
 PAPER_MODELS = ["persistence", "xgb_tabular", "xgb_static_graph", "xgb_neighbor_graph"]
-ORDER = PAPER_MODELS + COMPONENT_MODELS + ENSEMBLE_MODELS
-INCREMENTS = [("fm_calendar_ensemble", "calendar_ensemble")]
+ORDER = PAPER_MODELS + ADDED_MODELS
 
 
 def complete_models(settings: list[tuple[int, int]], seeds: list[int]) -> list[str]:
     return [m for m in ORDER if all(prediction_path(m, h, l, s).exists() for h, l in settings for s in seeds)]
-
-
-def increment_rows(config: Config, settings, seeds, reps: int) -> pd.DataFrame:
-    rows = []
-    for candidate, baseline in INCREMENTS:
-        for horizon, lag_window in settings:
-            paths = [(prediction_path(candidate, horizon, lag_window, s), prediction_path(baseline, horizon, lag_window, s)) for s in seeds]
-            if not all(c.exists() and b.exists() for c, b in paths):
-                continue
-            paired = pd.concat([paired_errors(pd.read_parquet(c), pd.read_parquet(b), split="test") for c, b in paths], ignore_index=True)
-            row = summarize_pair(paired, baseline_model=baseline, candidate_model=candidate, split="test", reps=reps,
-                                 block=int(config.bootstrap_block_length), seed=20261125 + horizon * 100 + lag_window,
-                                 practical_improvement=float(config.practical_improvement))
-            row["horizon"], row["lag_window"] = horizon, lag_window
-            rows.append(row)
-    return pd.DataFrame(rows)
 
 
 def validation_mae(models: list[str], settings, seeds) -> pd.DataFrame:
@@ -89,7 +70,7 @@ def main() -> None:
         raise FileNotFoundError("Run the fixed-capacity benchmark first: xgb_tabular predictions are the matched reference")
     out = a.out_dir
     out.mkdir(parents=True, exist_ok=True)
-    paths = {name: out / f"{name}.csv" for name in ("level2_vs_tabular", "foundation_increment", "error_profile",
+    paths = {name: out / f"{name}.csv" for name in ("level2_vs_tabular", "error_profile",
                                                     "error_profile_seed_level", "per_product_mae", "validation_mae", "summary")}
     paths["report"] = out / "new_models_report.md"
     for path in paths.values():
@@ -102,12 +83,11 @@ def main() -> None:
     rows_per_horizon = level2.groupby("horizon")["seed_averaged_rows"].nunique()
     if (rows_per_horizon > 1).any():
         raise ValueError("Models were scored on different row counts within a horizon")
-    increments = increment_rows(config, settings, seeds, reps)
     profile, seed_level, product = disaggregated_metrics(load_predictions(models, settings), settings)
     validation = validation_mae(models, settings, seeds)
     summary = report_table(profile, level2, validation)
 
-    for name, frame in (("level2_vs_tabular", level2), ("foundation_increment", increments), ("error_profile", profile),
+    for name, frame in (("level2_vs_tabular", level2), ("error_profile", profile),
                         ("error_profile_seed_level", seed_level), ("per_product_mae", product),
                         ("validation_mae", validation), ("summary", summary)):
         frame.to_csv(paths[name], index=False)
@@ -121,8 +101,7 @@ def main() -> None:
              "`delta_mae`/CI are paired against `xgb_tabular` on identical test rows; negative favors the model. "
              "`relative_gain` and `product_win_rate` are percentages. `supported` = CI below zero and gain >= "
              f"{100 * config.practical_improvement:.0f}%.", "", "## Test error profile and Level-2 paired effects", "",
-             markdown_table(shown), "", "## Do the foundation models add value inside the average?", "",
-             markdown_table(increments) if not increments.empty else "Foundation-model ensemble not available.", ""]
+             markdown_table(shown), ""]
     paths["report"].write_text("\n".join(lines), encoding="utf-8")
     write_json(out / "run_manifest.json", {"settings": [{"horizon": h, "lag_window": l} for h, l in settings], "seeds": seeds,
                                            "models": models, "bootstrap_replicates": reps,

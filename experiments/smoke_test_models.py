@@ -1,7 +1,7 @@
 """Smoke test every added model end to end on a tiny slice, in a throwaway output folder.
 
 Runs the real command-line entry points for the paper's tabular reference and every added
-model (calendar ensemble, Chronos-2, TabPFN-TS, the foundation-model ensemble,
+model (calendar-aware XGBoost, Chronos-2, TabPFN-TS,
 sub-group-grouped Chronos-2, Chronos-2 and TabPFN with and without graph inputs, both GNNs with their twins and one null draw per family),
 then builds both evaluation reports. The slice is H=7, L=7, seed 0, all training rows,
 two validation and two test origins, five GNN epochs, and 200 bootstrap replicates.
@@ -31,9 +31,9 @@ import pandas as pd  # noqa: E402
 from _experiment_runner import CONFIG, run_module  # noqa: E402
 
 H, L = 7, 7
-CORE_MODELS = ["persistence", "xgb_tabular", "xgb_calendar", "weekday_baseline", "calendar_ensemble",
+CORE_MODELS = ["persistence", "xgb_tabular", "xgb_calendar",
                "hier_subgroup_gnn", "hier_subgroup_gnn_nograph", "relational_stgnn", "relational_stgnn_nograph"]
-FOUNDATION_MODELS = ["chronos2", "tabpfn_ts", "fm_calendar_ensemble", "chronos2_subgroup", "chronos2_independent",
+FOUNDATION_MODELS = ["chronos2", "tabpfn_ts", "chronos2_subgroup", "chronos2_independent",
                      "chronos2_all_products", "chronos2_tabular", "chronos2_neighbor_graph", "tabpfn_tabular",
                      "tabpfn_static_graph", "tabpfn_neighbor_graph"]
 NULLS = {"hier_subgroup_gnn": ["random_groups"], "relational_stgnn": ["random", "degree_preserving", "permuted"],
@@ -185,12 +185,11 @@ def main() -> None:
     frozen_tuning(out, config)
     run_module("train_persistence", *common, *setting, "--seed", "0")
     run_module("train_xgb_tabular", *common, *setting, "--seed", "0")
-    run_module("train_calendar_ensemble", *common, *extra, *setting, "--seed", "0")
+    run_module("train_xgb_calendar", *common, *extra, *setting, "--seed", "0")
     models = list(CORE_MODELS)
     if not args.skip_foundation:
         for model in ("chronos2", "tabpfn_ts"):
             run_module("train_foundation_models", *common, *extra, "--model", model, "--settings", f"{H}:{L}", "--seeds", "0")
-        run_module("combine_forecasts", *common, *extra, "--ensemble", "fm_calendar_ensemble", *setting, "--seed", "0")
         run_module("train_chronos2_groups", *common, *extra, "--settings", f"{H}:{L}", "--seeds", "0", "--draws", "1")
         run_module("train_chronos2_graph", *common, *extra, "--settings", f"{H}:{L}", "--seeds", "0", "--draws", "1")
         run_module("train_tabpfn_graph", *common, *extra, *setting, "--seeds", "0", "--draws", "1",

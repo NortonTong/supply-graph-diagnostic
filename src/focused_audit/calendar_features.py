@@ -134,22 +134,5 @@ def add_weekday_history(frame: pd.DataFrame, panel: pd.DataFrame, config: dict) 
     return out
 
 
-def weekday_baseline(frame: pd.DataFrame, config: dict) -> np.ndarray:
-    """Holiday-aware seasonal baseline: mean of the last four same-weekday non-holiday sales.
-
-    Eid holiday targets are forecast as zero because the published calendar marks them
-    as closures; missing weekday history falls back to the recent 28-day mean.
-    """
-    _, eid = holiday_sets(config)
-    if not set(WEEKDAY_COLUMNS) <= set(frame.columns):
-        raise KeyError("Call add_weekday_history before weekday_baseline")
-    prediction = frame["wd_sales_mean4"].to_numpy(float)
-    fallback = frame["recent_sales_mean"].to_numpy(float)
-    prediction = np.where(np.isfinite(prediction), prediction, fallback)
-    prediction = np.where(np.isfinite(prediction), prediction, 0.0)
-    is_eid = pd.to_datetime(frame["target_date"]).isin(list(eid)).to_numpy()
-    return np.where(is_eid, 0.0, np.maximum(prediction, 0.0))
-
-
 def day_name(index: pd.DatetimeIndex) -> np.ndarray:
     return np.array([DAY_NAMES[d] for d in index.dayofweek], dtype=str)

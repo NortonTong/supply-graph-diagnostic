@@ -1,6 +1,6 @@
 # Added models
 
-This replica of [UNKN-Lab/supply-graph-diagnostic](https://github.com/UNKN-Lab/supply-graph-diagnostic) adds two forecasting models and a graph-model study for daily product-level sales orders on SG-24.
+This replica of [UNKN-Lab/supply-graph-diagnostic](https://github.com/UNKN-Lab/supply-graph-diagnostic) adds three non-graph forecasting models and a graph-model study for daily product-level sales orders on SG-24.
 
 Everything is scored on exactly the same product-origin-target rows, chronological split, tabular-selected lag windows, and seeds as the paper's models. It is all evaluated with the paper's own paired date-block inference and error-profile code. The paper's code, data, and archived evidence are unchanged. The one exception is an optional output-folder override (`FOCUSED_AUDIT_OUT` in `src/focused_audit/common.py`); with the variable unset, the paper's location is used.
 
@@ -8,17 +8,17 @@ Everything is scored on exactly the same product-origin-target rows, chronologic
 
 | Model | What it is | Graph input |
 |---|---|---|
-| `calendar_ensemble` | Equal-weight average of `xgb_calendar` and `weekday_baseline` | none |
-| `fm_calendar_ensemble` | Equal-weight average of `xgb_calendar`, `weekday_baseline`, `chronos2`, and `tabpfn_ts` | none |
+| `xgb_calendar` | Tabular XGBoost plus target-date calendar and weekday-aligned history | none |
+| `chronos2` | Zero-shot Chronos-2 with operation and calendar covariates | none |
+| `tabpfn_ts` | Zero-shot TabPFN-TS with calendar covariates | none |
 
-Each ensemble member is also written as its own prediction set and audited the same way:
+Each is written as its own prediction set and audited the same way:
 
 - **`xgb_calendar`** keeps every input of the matched `xgb_tabular` reference. It adds two groups of inputs:
   - known-future fields of the target date: weekday, month, public holiday, Eid holiday, and signed days from the nearest Eid holiday
   - weekday-aligned own-sales history: the last, mean-of-2, mean-of-4, and median-of-4 sales on the target's weekday, plus that mean relative to the recent 28-day level
 
   It reuses the tabular-selected XGBoost configuration and tree count (the paper's fixed-capacity contract), so any difference comes from the added inputs rather than extra tuning.
-- **`weekday_baseline`** is the mean of the last four same-weekday, non-holiday sales observed by `t - 1`. Eid holiday targets are forecast as 0. Nothing is fitted.
 - **`chronos2`** is [Chronos-2](https://arxiv.org/abs/2510.15821) (`amazon/chronos-2`), a pretrained transformer used zero-shot.
   - Inputs: sales history, the past-only production, delivery, and factory-issue series, and the known-future calendar.
   - Independent and cross-learning modes are chosen per horizon on validation MAE.
@@ -27,7 +27,7 @@ Each ensemble member is also written as its own prediction set and audited the s
   - Inputs: sales history plus the known-future holiday covariates. TabPFN-TS cannot use past-only covariates.
   - It runs once per seed. Forecasts are checkpointed per origin, so an interrupted run resumes.
 
-Both foundation models are machine-learning models trained by their authors on large corpora. They are not fitted to SG-24; at prediction time they learn from the history they are given. Ensemble weights are pre-registered: equal, and never tuned.
+Both foundation models are machine-learning models trained by their authors on large corpora. They are not fitted to SG-24; at prediction time they learn from the history they are given.
 
 ### Equal-budget tuning of `xgb_calendar`
 
@@ -160,7 +160,7 @@ Everything is written to a temporary folder through `FOCUSED_AUDIT_OUT`. Its err
 ## Full runs (use a workstation or server)
 
 ```bash
-python experiments/run_new_models_experiment.py     # calendar_ensemble, fm_calendar_ensemble -> results/new_models/
+python experiments/run_new_models_experiment.py     # xgb_calendar, chronos2, tabpfn_ts -> results/new_models/
 python experiments/run_new_models_experiment.py --equal-budget   # also equal-budget xgb_calendar vs xgb_tabular
 python experiments/run_graph_models_experiment.py   # graph models, twins, nulls -> results/graph_models/
 ```

@@ -11,11 +11,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from focused_audit.calendar_features import (WEEKDAY_COLUMNS, add_target_calendar, add_weekday_history, calendar_frame,
-                                             holiday_sets, load_new_models_config, weekday_baseline)
+from focused_audit.calendar_features import (WEEKDAY_COLUMNS, add_weekday_history, calendar_frame,
+                                             holiday_sets, load_new_models_config)
 from focused_audit.common import Config
-from focused_audit.new_models import (KNOWN_FUTURE_COVARIATES, PREDICTION_KEYS, chronos_inputs, combine_predictions,
-                                      ensemble_spec, panel_wide, tabpfn_frames)
+from focused_audit.new_models import KNOWN_FUTURE_COVARIATES, chronos_inputs, panel_wide, tabpfn_frames
 from focused_audit.preprocessing import make_features, make_graph, make_panel
 
 
@@ -38,14 +37,6 @@ class AddedModelContractTests(unittest.TestCase):
         self.assertEqual(calendar["eid_holiday"].tolist(), [1.0, 0.0, 0.0])
         self.assertEqual(calendar["days_from_eid"].tolist(), [0.0, 5.0, -8.0])
 
-    def test_ensembles_are_pre_registered_equal_weights(self) -> None:
-        for name, size in (("calendar_ensemble", 2), ("fm_calendar_ensemble", 4)):
-            components, weights = ensemble_spec(self.new_config, name)
-            self.assertEqual(len(components), size)
-            np.testing.assert_allclose(weights, np.full(size, 1.0 / size))
-        self.assertEqual(ensemble_spec(self.new_config, "fm_calendar_ensemble")[0][:2],
-                         ensemble_spec(self.new_config, "calendar_ensemble")[0])
-
     def test_weekday_history_is_shifted_before_origin(self) -> None:
         for position in (200, 2500, 5000):
             row = self.features.iloc[[position]]
@@ -62,23 +53,6 @@ class AddedModelContractTests(unittest.TestCase):
             if not later.empty:
                 self.assertFalse(np.allclose(add_weekday_history(later, self.panel, self.new_config)["recent_sales_mean"],
                                              add_weekday_history(later, changed, self.new_config)["recent_sales_mean"]))
-
-    def test_weekday_baseline_matches_definition(self) -> None:
-        holidays, eid = holiday_sets(self.new_config)
-        rows = self.features[self.features["target_date"].isin([pd.Timestamp("2023-07-05"), pd.Timestamp("2023-06-29")])].head(80)
-        frame = add_weekday_history(add_target_calendar(rows, self.new_config), self.panel, self.new_config)
-        prediction = weekday_baseline(frame, self.new_config)
-        sales = self.panel.set_index(["node_id", "date"])["sales_order"]
-        for value, (_, row) in zip(prediction, frame.iterrows()):
-            if row["target_date"] in eid:
-                self.assertEqual(value, 0.0)
-                continue
-            past, candidate = [], row["target_date"] - pd.Timedelta(days=7)
-            while len(past) < 4:
-                if candidate < row["forecast_origin"] and candidate not in holidays:
-                    past.append(sales[(row["node_id"], candidate)])
-                candidate -= pd.Timedelta(days=7)
-            self.assertAlmostEqual(value, float(np.mean(past)))
 
     def test_foundation_inputs_stop_before_origin(self) -> None:
         origin = pd.Timestamp("2023-06-26")
@@ -101,16 +75,6 @@ class AddedModelContractTests(unittest.TestCase):
         self.assertLess(context["timestamp"].max(), origin)
         self.assertNotIn("target", future.columns)
 
-    def test_combination_requires_identical_rows(self) -> None:
-        rows = self.features.head(6)[PREDICTION_KEYS].copy()
-        first = rows.assign(seed=0, model="a", y_true=1.0, y_pred=[1, 2, 3, 4, 5, 6])
-        second = rows.assign(seed=0, model="b", y_true=1.0, y_pred=[3, 4, 5, 6, 7, 8])
-        combined = combine_predictions([first, second.iloc[::-1]], np.array([0.5, 0.5]))
-        np.testing.assert_allclose(np.sort(combined["y_pred"].to_numpy()), [2, 3, 4, 5, 6, 7])
-        with self.assertRaises(ValueError):
-            combine_predictions([first, second.iloc[:-1]], np.array([0.5, 0.5]))
-        with self.assertRaises(ValueError):
-            combine_predictions([first, second.assign(y_true=2.0)], np.array([0.5, 0.5]))
 
 
 class EqualBudgetContractTests(unittest.TestCase):

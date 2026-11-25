@@ -27,12 +27,9 @@ The goal is to improve the accuracy of daily product-level sales-order forecasts
 
 | Model | Input added | Output |
 |---|---|---|
-| `weekday_baseline` | mean of the last 4 same-weekday sales (skipping holidays); 0 on Eid holidays | point forecast |
 | `xgb_calendar` | tabular XGBoost + **target-day** weekday/month/holiday/Eid/days-from-Eid + same-weekday history | point forecast |
-| `calendar_ensemble` | 50/50 average of the two rows above | point forecast |
 | `chronos2` | Chronos-2 (pretrained transformer, zero-shot): sales history + other 3 operations + future calendar | median forecast |
 | `tabpfn_ts` | TabPFN-TS (pretrained, zero-shot): sales history + future calendar | median forecast |
-| `fm_calendar_ensemble` | equal average of `xgb_calendar`, `weekday_baseline`, `chronos2`, `tabpfn_ts` | point forecast |
 
 `xgb_calendar` is evaluated under both of the paper's contracts: fixed capacity (reusing the tabular tuning) and equal budget (24 trials, validation-selected lag).
 
@@ -68,20 +65,18 @@ H=30 uses L=14, selected on validation in our rerun; the paper selected L=7.
 | Tabular XGBoost (paper: 378.4 / 359.6 / 398.3 at L=7) | 377.4 | 358.6 | 384.8 | - |
 | Static-graph XGBoost | 380.0 | 360.2 | 384.7 | -0.7% / -0.4% / 0.0% |
 | Neighbor-graph XGBoost | 380.7 | 366.8 | 383.6 | -0.9% / -2.3% / +0.3% |
-| `weekday_baseline` | 284.3 | 304.5 | 324.3 | +24.7% / +15.1% / +15.7% |
 | `xgb_calendar` | 324.2 | 329.6 | 367.4 | +14.1% / +8.1% / +4.5% |
-| **`calendar_ensemble`** | **283.2** | **291.3** | 326.2 | **+25.0% / +18.8%** / +15.2% |
-| `chronos2` (zero-shot) | 329.1 | 297.0 | **322.9** | +12.8% / +17.2% / **+16.1%** |
+| `chronos2` (zero-shot) | 329.1 | **297.0** | **322.9** | +12.8% / **+17.2%** / **+16.1%** |
 
-The tabular baseline reproduces the paper closely at H=7 and H=14. On the paper's original split, a pilot found paired 95% date-block intervals below zero at every horizon for the calendar-plus-weekday ensemble (gain of about 15-19% against a tabular replica). Paired 95% intervals for the table above have not been computed yet. The remaining models have so far only passed end-to-end smoke tests on a tiny data slice: TabPFN-TS, the foundation-model ensemble, both GNNs, the Chronos-2 and TabPFN graph variants with their twins and nulls, equal-budget tuning, and the calendar-augmented audit. Their full runs are planned on a GPU server.
+The tabular baseline reproduces the paper closely at H=7 and H=14. On the paper's original split, a pilot found that adding the target-day calendar and weekday history to tabular XGBoost lowered MAE by 11.2%, 5.8%, and 7.3% at H = 7, 14, and 30, with the paired 95% interval below zero at H=7. Paired 95% intervals for the table above have not been computed yet. The remaining models have so far only passed end-to-end smoke tests on a tiny data slice: TabPFN-TS, both GNNs, the Chronos-2 and TabPFN graph variants with their twins and nulls, equal-budget tuning, and the calendar-augmented audit. Their full runs are planned on a GPU server.
 
 ## 5. Expected results and why
 
-1. **Calendar-aware models should stay clearly ahead of the paper's models (about 15-25% lower MAE).**
+1. **Calendar-aware models should stay clearly ahead of the paper's models (about 5-15% lower MAE).**
    - SG-24 sales follow a strong weekly cycle: Friday is the Bangladesh weekend, with about 99% of product-days at zero.
    - There are multi-day closures at both Eids, and the test period contains Eid-ul-Azha.
-   - The paper's features only include the *origin* weekday and no holidays, so they cannot anticipate these zero days. Even a simple same-weekday average beats every model in the paper.
-2. **Foundation models should help most at longer horizons and as ensemble members.** Chronos-2 is already the best single model at H=30 without any training on SG-24. Pretrained models bring priors that 221 days of data cannot provide; GAT (trained from scratch) was 54-74% worse in the paper.
+   - The paper's features only include the *origin* weekday and no holidays, so they cannot anticipate these zero days.
+2. **Foundation models should help most at longer horizons.** Chronos-2 is already the best single model at H=30 without any training on SG-24. Pretrained models bring priors that 221 days of data cannot provide; GAT (trained from scratch) was 54-74% worse in the paper.
 3. **Graph effects should stay small and mixed for micro-MAE, especially once calendar effects are modelled.**
    - Even without calendar features, graph XGBoost changes MAE by only -2.3% to +0.3% here.
    - In training data, products in the same **sub-group** co-move strongly (weekly correlation 0.55, against 0.11 for random pairs). But a neighbour's *past* sales add almost nothing beyond a product's own past.

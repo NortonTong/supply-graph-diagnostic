@@ -34,7 +34,7 @@ from focused_audit.paired_inference import markdown_table, paired_inference_best
 from focused_audit.run_fair_tuning_sensitivity import (best_by_horizon, best_configs, completed_run, limited,
                                                        load_completed_run, metric_rows_for, requested_settings,
                                                        run_paths, summarize, train_xgb_best)
-from focused_audit.train_calendar_ensemble import calendar_feature_frame
+from focused_audit.train_xgb_calendar import calendar_feature_frame
 
 MODEL = "xgb_calendar"
 BASELINE = "xgb_tabular"
@@ -88,7 +88,7 @@ def train_calendar_best(config: Config, horizon: int, lag_window: int, seed: int
         "feature_store_sha256": file_sha256(feature_path(horizon, lag_window)),
         "holiday_calendar_sha256": holiday_calendar_sha256(),
         "added_feature_groups": {"target_calendar": CALENDAR_COLUMNS, "weekday_history": WEEKDAY_COLUMNS},
-        "code_sha256": code_sha256("calendar_features", "train_calendar_ensemble", "run_fair_tuning_calendar"),
+        "code_sha256": code_sha256("calendar_features", "train_xgb_calendar", "run_fair_tuning_calendar"),
         "versions": package_versions("xgboost", "pandas", "numpy")})
 
 

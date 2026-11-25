@@ -2,32 +2,6 @@
   "holiday_calendar": "data/calendar/bangladesh_public_holidays_2023.csv",
   "eid_distance_clip_days": 10,
   "recent_window_days": 28,
-  "ensembles": {
-    "calendar_ensemble": {
-      "components": [
-        "xgb_calendar",
-        "weekday_baseline"
-      ],
-      "weights": [
-        0.5,
-        0.5
-      ]
-    },
-    "fm_calendar_ensemble": {
-      "components": [
-        "xgb_calendar",
-        "weekday_baseline",
-        "chronos2",
-        "tabpfn_ts"
-      ],
-      "weights": [
-        0.25,
-        0.25,
-        0.25,
-        0.25
-      ]
-    }
-  },
   "chronos2": {
     "model_id": "amazon/chronos-2",
     "modes": [

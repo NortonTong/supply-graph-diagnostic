@@ -1,11 +1,9 @@
-"""Added model 1: calendar-aware XGBoost averaged with a holiday-aware weekday baseline.
+"""Added model: calendar-aware XGBoost (``xgb_calendar``).
 
 ``xgb_calendar`` keeps every non-graph input of the matched tabular reference and adds
 known-future calendar fields of the target date plus weekday-aligned own-sales history.
 It reuses the tabular-selected configuration and tree count (the paper's fixed-capacity
 contract), so the comparison isolates the added inputs rather than extra tuning.
-``weekday_baseline`` needs no fitting. ``calendar_ensemble`` is their pre-registered
-equal-weight average.
 """
 from __future__ import annotations
 
@@ -15,8 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 from focused_audit.calendar_features import (CALENDAR_COLUMNS, WEEKDAY_COLUMNS, add_target_calendar,
-                                             add_weekday_history, load_new_models_config, weekday_baseline)
-from focused_audit.combine_forecasts import build
+                                             add_weekday_history, load_new_models_config)
 from focused_audit.common import OUT, Config, config_fingerprint, config_path, ensure_requested, feature_path, file_sha256
 from focused_audit.modeling import columns_for, load_data, load_tuning, matrix, require_xgboost
 from focused_audit.new_models import code_sha256, holiday_calendar_sha256, package_versions, write_predictions
@@ -44,16 +41,12 @@ def train(config: Config, horizon: int, lag_window: int, seed: int, new_config: 
     scored = frame[frame["split"].isin(["val", "test"])].copy()
     shared = {"config_sha256": config_fingerprint(config), "feature_store_sha256": file_sha256(feature_path(horizon, lag_window)),
               "holiday_calendar_sha256": holiday_calendar_sha256(),
-              "code_sha256": code_sha256("calendar_features", "new_models", "train_calendar_ensemble"),
+              "code_sha256": code_sha256("calendar_features", "new_models", "train_xgb_calendar"),
               "versions": package_versions("xgboost", "pandas", "numpy")}
-    write_predictions(scored, model.predict(matrix(scored, columns)), "xgb_calendar", horizon, lag_window, seed, {
+    path = write_predictions(scored, model.predict(matrix(scored, columns)), "xgb_calendar", horizon, lag_window, seed, {
         **shared, "features": columns, "parameters": params, "contract": "fixed_capacity",
         "frozen_from": str(OUT / "tuning" / f"xgb_tabular_h{horizon}_l{lag_window}_seed{config.tuning_seed}.json"),
         "added_feature_groups": {"target_calendar": CALENDAR_COLUMNS, "weekday_history": WEEKDAY_COLUMNS}})
-    write_predictions(scored, weekday_baseline(scored, new_config), "weekday_baseline", horizon, lag_window, seed, {
-        **shared, "rule": "mean of the last four same-weekday non-holiday sales observed by origin-1; zero on Eid holidays",
-        "fitted": False})
-    path = build("calendar_ensemble", horizon, lag_window, seed, new_config)
     return {"horizon": horizon, "lag_window": lag_window, "seed": seed, "prediction_path": str(path)}
 
 

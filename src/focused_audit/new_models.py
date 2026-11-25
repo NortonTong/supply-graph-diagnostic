@@ -1,15 +1,13 @@
-"""Registry and shared helpers for the two added forecasting models.
+"""Registry and shared helpers for the added non-graph forecasting models.
 
-Added models (both scored on the audit's identical product-origin rows):
+* ``xgb_calendar``: the tabular XGBoost reference plus known-future target-date calendar
+  and weekday-aligned history (``train_xgb_calendar``; equal budget in
+  ``run_fair_tuning_calendar``).
+* ``chronos2`` and ``tabpfn_ts``: zero-shot, covariate-aware time-series foundation
+  models (``train_foundation_models``).
 
-* ``calendar_ensemble``: equal-weight average of ``xgb_calendar`` (the tabular XGBoost
-  reference plus known-future target calendar and weekday-aligned history) and
-  ``weekday_baseline`` (holiday-aware mean of the last four same-weekday sales).
-* ``fm_calendar_ensemble``: the same average with two zero-shot, covariate-aware time
-  series foundation models added: ``chronos2`` and ``tabpfn_ts``.
-
-The components are written as their own prediction sets so every ensemble member can be
-audited with the same paired inference as the paper's models.
+All are scored on the audit's identical product-origin rows and written in the paper's
+prediction-file contract, so they are evaluated with the same paired inference.
 """
 from __future__ import annotations
 
@@ -26,18 +24,9 @@ from focused_audit.common import OUT, ROOT, file_sha256, model_dir, prediction_p
 
 PREDICTION_KEYS = ["node_id", "forecast_origin", "target_date", "horizon", "lag_window", "split"]
 PREDICTION_COLUMNS = PREDICTION_KEYS + ["seed", "model", "y_true", "y_pred"]
-COMPONENT_MODELS = ["weekday_baseline", "xgb_calendar", "chronos2", "tabpfn_ts"]
-ENSEMBLE_MODELS = ["calendar_ensemble", "fm_calendar_ensemble"]
+ADDED_MODELS = ["xgb_calendar", "chronos2", "tabpfn_ts"]
 PAST_ONLY_COVARIATES = ("production", "delivery", "factory_issue")
 KNOWN_FUTURE_COVARIATES = ("public_holiday", "eid_holiday", "days_from_eid")
-
-
-def ensemble_spec(config: dict, name: str) -> tuple[list[str], np.ndarray]:
-    spec = config["ensembles"][name]
-    weights = np.asarray(spec["weights"], dtype=float)
-    if len(weights) != len(spec["components"]) or np.any(weights < 0) or not np.isclose(weights.sum(), 1.0):
-        raise ValueError(f"Ensemble {name} needs one non-negative weight per component, summing to 1")
-    return list(spec["components"]), weights
 
 
 def package_versions(*names: str) -> dict[str, str]:
@@ -82,26 +71,6 @@ def write_predictions(source: pd.DataFrame, prediction: np.ndarray, model: str, 
     write_json(directory / "run_manifest.json", {"model": model, "horizon": horizon, "lag_window": lag_window,
                                                   "seed": seed, "prediction_path": str(path), **manifest})
     return path
-
-
-def combine_predictions(frames: list[pd.DataFrame], weights: np.ndarray) -> pd.DataFrame:
-    """Weighted mean of component predictions that must cover identical rows and labels."""
-    if not frames:
-        raise ValueError("No component predictions supplied")
-    base = frames[0][PREDICTION_KEYS + ["y_true"]].sort_values(PREDICTION_KEYS, kind="mergesort").reset_index(drop=True)
-    combined = np.zeros(len(base))
-    for frame, weight in zip(frames, weights):
-        ordered = frame.sort_values(PREDICTION_KEYS, kind="mergesort").reset_index(drop=True)
-        if len(ordered) != len(base) or ordered.duplicated(PREDICTION_KEYS).any():
-            raise ValueError("Component predictions must cover the same rows exactly once")
-        if not ordered[PREDICTION_KEYS].equals(base[PREDICTION_KEYS]):
-            raise ValueError("Component predictions cover different product-origin-target rows")
-        if not np.allclose(ordered["y_true"].to_numpy(float), base["y_true"].to_numpy(float)):
-            raise ValueError("Component predictions disagree on the realized target")
-        combined += weight * ordered["y_pred"].to_numpy(float)
-    out = base.copy()
-    out["y_pred"] = combined
-    return out
 
 
 def panel_wide(panel: pd.DataFrame, nodes: list[str]) -> dict[str, pd.DataFrame]:

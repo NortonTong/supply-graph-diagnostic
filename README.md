@@ -138,8 +138,8 @@ See [EXPERIMENT_MANIFEST.md](EXPERIMENT_MANIFEST.md) and [paper/RESULTS.md](pape
 
 This replica adds models scored on the paper's identical rows, split, lag selection, and seeds, and evaluated with the paper's paired date-block inference:
 
-- `calendar_ensemble`: calendar-aware tabular XGBoost (known-future holiday and weekday fields plus weekday-aligned history) averaged with a holiday-aware same-weekday baseline. The XGBoost part is evaluated under both the paper's fixed-capacity and equal-budget contracts.
-- `fm_calendar_ensemble`: the same average with zero-shot, covariate-aware Chronos-2 and TabPFN-TS added.
+- `xgb_calendar`: tabular XGBoost plus known-future holiday and weekday fields of the target date and weekday-aligned history, evaluated under both the paper's fixed-capacity and equal-budget contracts.
+- `chronos2` and `tabpfn_ts`: zero-shot, covariate-aware time-series foundation models.
 - A calendar-augmented variant of the paper's audit: target-date calendar added to the `calendar` group and weekday-aligned history to `own_history` for all XGBoost treatments, run with the paper's unchanged code (`run_calendar_audit_experiment.py`).
 - Graph models, each with a matched no-graph twin and null-graph controls: a hierarchical product-sub-group GNN with reconciliation (`hier_subgroup_gnn`), a relation-typed spatio-temporal GNN (`relational_stgnn`), Chronos-2 with attention limited to sub-groups (`chronos2_subgroup`), and Chronos-2 and TabPFN with and without the paper's graph-derived features (`chronos2_tabular`/`chronos2_neighbor_graph`, `tabpfn_tabular`/`tabpfn_static_graph`/`tabpfn_neighbor_graph`).
 

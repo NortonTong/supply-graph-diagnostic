@@ -1,4 +1,4 @@
-"""Zero-shot, covariate-aware foundation-model components for added model 2.
+"""Zero-shot, covariate-aware foundation models: ``chronos2`` and ``tabpfn_ts``.
 
 * ``chronos2``: Chronos-2 with past-only operations (production, delivery, factory issue)
   and known-future calendar covariates. Each origin is one call over all 40 products, so

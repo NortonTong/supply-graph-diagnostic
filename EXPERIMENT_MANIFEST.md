@@ -28,7 +28,7 @@ The verification script checks the published row counts, three-seed aggregation,
 | Equal-budget and GNN sensitivity | `focused_audit.run_fair_tuning_sensitivity` | trials, selections, paired comparisons, and manifests |
 | Graph-density sensitivity | `focused_audit.run_sparsification_experiment` | density-specific graphs, predictions, and summaries |
 | Final revision orchestration | `experiments/run_revision_sensitivity_experiments.py` | fair-tuning, GNN, density, and provenance outputs |
-| Added models (replica extension) | `experiments/run_new_models_experiment.py` | `calendar_ensemble`, `fm_calendar_ensemble`, their components, and `results/new_models/` paired inference and error profiles |
+| Added models (replica extension) | `experiments/run_new_models_experiment.py` | `xgb_calendar`, `chronos2`, `tabpfn_ts`, and `results/new_models/` paired inference and error profiles |
 | Equal-budget `xgb_calendar` (replica extension) | `focused_audit.run_fair_tuning_calendar` (or `run_new_models_experiment.py --equal-budget`) | equal-budget trials, selections, and paired best-by-horizon inference against `xgb_tabular` |
 | Added graph models (replica extension) | `experiments/run_graph_models_experiment.py` | graph models, no-graph twins, null-graph draws, and `results/graph_models/` graph-effect, Level-1/2/3 audits |
 | Calendar-augmented audit variant (replica extension) | `experiments/run_calendar_audit_experiment.py` | paper's Level 1-3 audit with target calendar in `calendar` and weekday history in `own_history`, in `results/calendar_audit/` |
