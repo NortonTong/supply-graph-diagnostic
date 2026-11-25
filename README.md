@@ -134,6 +134,23 @@ The full run is computationally expensive because it includes XGBoost selection,
 
 See [EXPERIMENT_MANIFEST.md](EXPERIMENT_MANIFEST.md) and [paper/RESULTS.md](paper/RESULTS.md) for the command-to-output map.
 
+## Added models (replica extension)
+
+This replica adds models scored on the paper's identical rows, split, lag selection, and seeds, and evaluated with the paper's paired date-block inference:
+
+- `calendar_ensemble`: calendar-aware tabular XGBoost (known-future holiday and weekday fields plus weekday-aligned history) averaged with a holiday-aware same-weekday baseline. The XGBoost part is evaluated under both the paper's fixed-capacity and equal-budget contracts.
+- `fm_calendar_ensemble`: the same average with zero-shot, covariate-aware Chronos-2 and TabPFN-TS added.
+- Graph models, each with a matched no-graph twin and null-graph controls: a hierarchical product-sub-group GNN with reconciliation (`hier_subgroup_gnn`), a relation-typed spatio-temporal GNN (`relational_stgnn`), and Chronos-2 with attention limited to sub-groups (`chronos2_subgroup`).
+
+```bash
+python -m pip install -r requirements-foundation.txt
+python experiments/smoke_test_models.py            # every model end to end on a tiny slice (~1.5 min)
+python experiments/run_new_models_experiment.py    # full runs: use a workstation or server
+python experiments/run_graph_models_experiment.py
+```
+
+See [NEW_MODELS.md](NEW_MODELS.md) for definitions, the availability contract, evaluation outputs, compute notes, and licences. The paper's code, data, and archived evidence are unchanged apart from an optional `FOCUSED_AUDIT_OUT` output-folder override.
+
 ## How to cite
 
 If you found our work useful, please cite us.

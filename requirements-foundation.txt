@@ -1,0 +1,6 @@
+# Added models: core + neural requirements plus the zero-shot foundation-model components.
+# Versions are pinned because foundation-model releases change forecasts.
+-r requirements.txt
+chronos-forecasting==2.3.2
+tabpfn==10.2.0
+tabpfn-time-series==1.4.0

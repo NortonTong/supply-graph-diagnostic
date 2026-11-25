@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import asdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +13,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "focused_audit"
+# FOCUSED_AUDIT_OUT redirects generated artifacts (used by the smoke test); unset keeps the paper's location.
+OUT = Path(os.environ["FOCUSED_AUDIT_OUT"]) if os.environ.get("FOCUSED_AUDIT_OUT") else ROOT / "data" / "focused_audit"
 DEFAULT_REVISION_OUTPUT_ROOT = "reviewer_revision_outputs"
 RELATIONS = ("group", "sub_group", "plant", "storage_location")
 OPERATIONS = ("sales_order", "production", "delivery", "factory_issue")

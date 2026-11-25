@@ -28,6 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 neural = ["torch>=2.2", "torch-geometric>=2.5"]
+foundation = ["torch>=2.2", "chronos-forecasting==2.3.2", "tabpfn==10.2.0", "tabpfn-time-series==1.4.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
