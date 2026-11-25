@@ -124,5 +124,47 @@ class EqualBudgetContractTests(unittest.TestCase):
         self.assertIn("OK", result.stdout)
 
 
+class CalendarVariantTests(unittest.TestCase):
+    def test_augmented_store_extends_calendar_and_own_history_groups(self) -> None:
+        from focused_audit import calendar_audit
+        from focused_audit.calendar_features import CALENDAR_COLUMNS, WEEKDAY_COLUMNS
+        from focused_audit.common import frame_fingerprint
+        from focused_audit.modeling import columns_for
+
+        config = Config.load(ROOT / "focused_audit_config.json")
+        panel, metadata, memberships = make_panel()
+        graph, _ = make_graph(metadata, memberships)
+        paper, paper_manifest = make_features(panel, metadata, graph, config, horizon=7, lag_window=30)
+        frame, manifest = calendar_audit.augmented_make_features(panel, metadata, graph, config, 7, 30)
+        keys = ["node_id", "forecast_origin", "target_date", "horizon", "lag_window", "split"]
+        self.assertEqual(frame_fingerprint(frame, keys), paper_manifest["row_fingerprint"])
+        pd.testing.assert_frame_equal(frame[paper.columns], paper)
+        groups, before = manifest["feature_groups"], paper_manifest["feature_groups"]
+        self.assertEqual(groups["calendar"], before["calendar"] + CALENDAR_COLUMNS)
+        self.assertEqual(groups["own_history"], before["own_history"] + WEEKDAY_COLUMNS)
+        for name in ("metadata", "static_graph", "neighbor_graph"):
+            self.assertEqual(groups[name], before[name])
+        for variant in ("xgb_tabular", "xgb_static_graph", "xgb_neighbor_graph", "xgb_control_random"):
+            self.assertTrue(set(CALENDAR_COLUMNS + WEEKDAY_COLUMNS) <= set(columns_for(manifest, variant)), variant)
+        self.assertNotIn("recent_sales_mean", frame.columns)
+
+    def test_variant_patches_null_controls_and_refuses_paper_folder(self) -> None:
+        import importlib
+
+        from focused_audit import calendar_audit
+
+        nulls = importlib.import_module("focused_audit.run_structural_specificity_controls")
+        store = importlib.import_module("focused_audit.build_feature_store")
+        try:
+            calendar_audit.patch_paper_modules()
+            self.assertIs(nulls.make_features, calendar_audit.augmented_make_features)
+            self.assertIs(store.make_features, calendar_audit.augmented_make_features)
+        finally:
+            for module in (nulls, store, importlib.import_module("focused_audit.preprocessing")):
+                module.make_features = calendar_audit.PAPER_MAKE_FEATURES
+        with self.assertRaises(RuntimeError):
+            calendar_audit.require_variant_root()
+
+
 if __name__ == "__main__":
     unittest.main()

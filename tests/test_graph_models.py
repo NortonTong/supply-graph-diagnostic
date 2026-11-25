@@ -54,14 +54,102 @@ class GraphStructureTests(unittest.TestCase):
             self.assertFalse(np.array_equal(null["sub_group"], self.adjacency["sub_group"]), family)
 
 
+class FoundationGraphVariantTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        from focused_audit.common import Config
+        from focused_audit.preprocessing import make_features, make_graph
+
+        cls.config = Config.load(ROOT / "focused_audit_config.json")
+        cls.panel, metadata, memberships = make_panel()
+        graph, _ = make_graph(metadata, memberships)
+        cls.features, cls.manifest = make_features(cls.panel, metadata, graph, cls.config, horizon=7, lag_window=7)
+        cls.nodes = sorted(cls.panel["node_id"].astype(str).unique())
+
+    def test_chronos_neighbor_series_equal_the_papers_neighbor_features(self) -> None:
+        import pandas as pd
+        from focused_audit.new_models import panel_wide
+        from focused_audit.train_chronos2_graph import neighbor_series
+
+        wide = panel_wide(self.panel, self.nodes)
+        series = neighbor_series(wide["sales_order"], relation_adjacency(memberships_for(self.nodes), self.nodes))
+        sample = self.features.sample(300, random_state=0)
+        for relation in ("group", "sub_group", "plant", "storage_location"):
+            ours = [series[relation].at[pd.Timestamp(o) - pd.Timedelta(days=1), n] for o, n in zip(sample["forecast_origin"], sample["node_id"])]
+            np.testing.assert_allclose(ours, sample[f"neighbor_{relation}_sales_mean_lag1"].to_numpy(float), equal_nan=True)
+
+    def test_chronos_graph_covariates_stop_before_origin_and_can_be_permuted(self) -> None:
+        import pandas as pd
+        from focused_audit.calendar_features import load_new_models_config
+        from focused_audit.new_models import panel_wide
+        from focused_audit.train_chronos2_graph import graph_tasks, neighbor_series
+
+        config, origin = load_new_models_config(), pd.Timestamp("2023-06-26")
+        adjacency = relation_adjacency(memberships_for(self.nodes), self.nodes)
+        wide = panel_wide(self.panel, self.nodes)
+        tasks = graph_tasks(wide, self.nodes, origin, 30, config, neighbor_series(wide["sales_order"], adjacency))
+        changed = self.panel.copy()
+        changed.loc[changed["date"] >= origin, "sales_order"] += 999999
+        wide2 = panel_wide(changed, self.nodes)
+        tasks2 = graph_tasks(wide2, self.nodes, origin, 30, config, neighbor_series(wide2["sales_order"], adjacency))
+        key = "neighbor_sub_group_sales_mean"
+        for a, b in zip(tasks, tasks2):
+            np.testing.assert_array_equal(a["past_covariates"][key], b["past_covariates"][key])
+            self.assertNotIn(key, a["future_covariates"])
+        perm = {r: np.roll(np.arange(len(self.nodes)), 1) for r in adjacency}
+        shuffled = graph_tasks(wide, self.nodes, origin, 30, config, neighbor_series(wide["sales_order"], adjacency), perm)
+        np.testing.assert_array_equal(shuffled[1]["past_covariates"]["neighbor_plant_sales_mean"],
+                                      tasks[0]["past_covariates"]["neighbor_plant_sales_mean"])
+        no_graph = graph_tasks(wide, self.nodes, origin, 30, config, None)
+        self.assertNotIn(key, no_graph[0]["past_covariates"])
+
+    def test_tabpfn_variants_use_xgboost_columns_and_permutation_stays_within_origin(self) -> None:
+        from focused_audit.modeling import columns_for
+        from focused_audit.train_tabpfn_graph import VARIANTS, within_origin_permutation
+
+        self.assertEqual(list(VARIANTS.values()), ["xgb_tabular", "xgb_static_graph", "xgb_neighbor_graph"])
+        cols = {name: columns_for(self.manifest, xgb) for name, xgb in VARIANTS.items()}
+        self.assertTrue(set(cols["tabpfn_tabular"]) < set(cols["tabpfn_static_graph"]) < set(cols["tabpfn_neighbor_graph"]))
+        features = self.manifest["feature_groups"]["neighbor_graph"]
+        permuted = within_origin_permutation(self.features, features, np.random.default_rng(0))
+        for origin, part in self.features.groupby("forecast_origin"):
+            mine = permuted.loc[part.index, features[0]].to_numpy(float)
+            np.testing.assert_array_equal(np.sort(mine[~np.isnan(mine)]), np.sort(part[features[0]].dropna().to_numpy(float)))
+        self.assertFalse(permuted[features[0]].equals(self.features[features[0]]))
+
+
+@unittest.skipUnless(HAS_TORCH, "PyTorch not installed")
+class PaperGNNInputTests(unittest.TestCase):
+    def test_snapshots_use_the_papers_gnn_inputs_and_preprocessing(self) -> None:
+        from focused_audit.common import Config
+        from focused_audit.graph_models import build_snapshots
+        from focused_audit.modeling import columns_for
+        from focused_audit.preprocessing import make_features, make_graph
+
+        config = Config.load(ROOT / "focused_audit_config.json")
+        panel, metadata, memberships = make_panel()
+        graph, _ = make_graph(metadata, memberships)
+        frame, manifest = make_features(panel, metadata, graph, config, horizon=7, lag_window=7)
+        columns = columns_for(manifest, "xgb_tabular")
+        snaps = build_snapshots(frame, columns, 7)
+        self.assertEqual(snaps.columns, columns)
+        groups = manifest["feature_groups"]
+        self.assertFalse(set(columns) & set(groups["static_graph"] + groups["neighbor_graph"]))
+        self.assertFalse([c for c in columns if c.startswith(("cal_target_", "wd_sales_"))])
+        rows = snaps.rows
+        train = rows["split"].eq("train").to_numpy()
+        expected = ((rows[columns] - rows.loc[train, columns].mean()) / rows.loc[train, columns].std().replace(0, 1.0)).fillna(0.0)
+        np.testing.assert_allclose(snaps.x.numpy().reshape(len(rows), -1), expected.to_numpy(np.float32), rtol=1e-5, atol=1e-5)
+        np.testing.assert_allclose(snaps.y.numpy().reshape(-1), rows["target"].to_numpy(np.float32))
+
+
 @unittest.skipUnless(HAS_TORCH, "PyTorch not installed")
 class GraphNetworkTests(unittest.TestCase):
     def batch(self, o: int = 3, n: int = 6, f: int = 5, lags: int = 7):
         import torch
 
         torch.manual_seed(0)
-        return {"x": torch.randn(o, n, f), "seq": torch.randn(o, n, 4, lags), "base": torch.rand(o, n) * 100,
-                "scale": torch.rand(o, n) * 50 + 1, "y": torch.rand(o, n) * 100}
+        return {"x": torch.randn(o, n, f), "seq": torch.randn(o, n, 4, lags), "y": torch.rand(o, n) * 100}
 
     def test_full_reconciliation_makes_products_add_up_to_their_group(self) -> None:
         import torch
@@ -99,7 +187,7 @@ class GraphNetworkTests(unittest.TestCase):
         batch = self.batch(o=6, n=4)
         snaps = Snapshots(origins=list(pd.date_range("2023-01-01", periods=6)), nodes=list("abcd"),
                           split=np.array(["train"] * 4 + ["val"] * 2), x=batch["x"], seq=batch["seq"], y=batch["y"],
-                          base=batch["base"], scale=batch["scale"], rows=pd.DataFrame(), columns=[f"c{i}" for i in range(5)])
+                          rows=pd.DataFrame(), columns=[f"c{i}" for i in range(5)])
         spec = {"hidden_channels": 8, "dropout": 0.1, "learning_rate": 0.01, "weight_decay": 0.0, "epochs": 4, "patience": 4,
                 "group_loss_weight": 0.5, "occurrence_loss_weight": 0.1, "relations": ["sub_group"]}
         structures = {"hier_subgroup_gnn": torch.tensor(np.eye(2, dtype=np.float32)[[0, 0, 1, 1]]),

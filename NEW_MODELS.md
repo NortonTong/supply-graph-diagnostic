@@ -55,6 +55,9 @@ The graph models are built to use that co-movement, and each one comes with a **
 | `hier_subgroup_gnn` | `hier_subgroup_gnn_nograph` (singleton sub-groups) | `random_groups` |
 | `relational_stgnn` | `relational_stgnn_nograph` (empty graph) | `random`, `degree_preserving`, `permuted` |
 | `chronos2_subgroup` | `chronos2_independent` (each product alone) | `random_groups` |
+| `chronos2_neighbor_graph` | `chronos2_tabular` (no graph inputs) | `random`, `degree_preserving`, `permuted` |
+| `tabpfn_static_graph` | `tabpfn_tabular` | none (as for the paper's static XGBoost) |
+| `tabpfn_neighbor_graph` | `tabpfn_tabular` | `random`, `degree_preserving`, `permuted` |
 
 - **`hier_subgroup_gnn`**: products send messages to sub-group nodes, and the sub-group state is passed back to its products.
   - The model forecasts each sub-group's total, then reconciles product forecasts toward that total with a learned weight.
@@ -64,11 +67,27 @@ The graph models are built to use that co-movement, and each one comes with a **
   - The grouping remaps Chronos-2's batch group ids.
   - On the first origin, the remap is checked to reproduce Chronos-2's own independent and cross-learning modes exactly.
 
+**Foundation models with and without graph-derived inputs**, matched like the paper's XGBoost variants:
+
+- **Chronos-2** (`train_chronos2_graph`).
+  - `chronos2_tabular` uses the `chronos2` inputs and no graph information.
+  - `chronos2_neighbor_graph` adds the paper's neighbor-graph block as past-only covariates: for each relation, the mean daily sales of the product's neighbours, observed up to `t - 1`. A unit test checks that these series equal the paper's `neighbor_*_sales_mean_lag1` features exactly.
+  - Static graph descriptors are constant over time, so a pretrained sequence model cannot use them, and Chronos-2 has no static variant.
+  - The cross-learning mode is chosen on validation for the tabular version and frozen for the graph version.
+  - Level 1 is the MAE change when neighbour series are shuffled across products at the same origin.
+  - Level-3 nulls rebuild the neighbour series from random, rewired, or relabelled graphs.
+- **TabPFN** (`train_tabpfn_graph`).
+  - TabPFN-v2, the backbone of TabPFN-TS, replaces XGBoost on the paper's exact feature stores: `tabpfn_tabular`, `tabpfn_static_graph`, and `tabpfn_neighbor_graph` use the same rows and the same columns as `xgb_tabular`, `xgb_static_graph`, and `xgb_neighbor_graph`.
+  - It has no hyperparameters to tune here, so one fixed configuration is shared by all three variants. The point forecast is the predictive median.
+  - Level 1 is the MAE change under within-origin permutation of the static and neighbor groups.
+  - Level-3 nulls refit on the paper's own null feature stores (`run_structural_specificity_controls`).
+  - Run through `calendar_audit`, the variants use the calendar-augmented groups.
+
 Both GNNs share the same design choices:
 
-- **Inputs** are the `xgb_calendar` row.
-- **Scaling:** operation-valued inputs are divided by the recent 28-day sales level, known at `t - 1`.
-- **Output:** a scaled correction to `weekday_baseline`, trained with MAE in sales units.
+- **Inputs** are the same as the paper's GraphSAGE/GAT (`train_pyg_gnn`): the tabular reference columns `columns_for(manifest, "xgb_tabular")`. These are own lags and shifted rolling summaries of the four operations, origin weekday and month, and metadata. There are no precomputed graph features, no target-date calendar, and no weekday history.
+- **Preprocessing:** as in the paper, columns are standardized with training-row mean and standard deviation, and missing values become 0.
+- **Output:** the raw sales forecast, trained with an L1 (MAE) loss and clipped at 0, as in the paper's GNNs.
 - **Snapshots:** one per origin, so messages only mix products at the same origin.
 - **Training:** full-batch Adam with at most 300 epochs, patience 40, and the best validation checkpoint restored.
 
@@ -83,6 +102,27 @@ The configuration is fixed in `new_models_config.json` before any evaluation. Ea
 - **Level 3:** the paper's empirical rank `p = (1 + #{T_b <= T_real}) / (B + 1)` and median advantage against the null graphs.
 - **Level 1:** learned gates or reconciliation weight, and the MAE change when the graph is removed at inference.
 - **Level 2** against `xgb_tabular`, and the paper's error profile.
+
+## 3. Calendar-augmented audit variant
+
+This variant reruns the paper's own three-level audit with the `xgb_calendar` inputs added to its existing feature groups:
+
+| Added columns | Group |
+|---|---|
+| Target-date calendar: `cal_target_day_of_week`, `cal_target_month`, `cal_target_public_holiday`, `cal_target_eid_holiday`, `cal_target_days_from_eid` | `calendar` (next to the origin weekday and month) |
+| Weekday-aligned history: `wd_sales_last`, `wd_sales_mean2`, `wd_sales_mean4`, `wd_sales_median4`, `wd_sales_ratio_recent` | `own_history` |
+
+Every paper step reads its columns from the manifest's `feature_groups`. So the tabular, static-graph, and neighbor-graph XGBoost treatments all receive the added inputs (feature parity), and Level 1 attributes them to the `calendar` and `own_history` groups. Rows, splits, metadata, and graph features are unchanged.
+
+- **No paper code is changed.** `focused_audit.calendar_audit <paper_module> [args]` runs any paper module with `make_features` replaced by an augmented version.
+- **Null graphs get the same inputs.** Because the replacement applies everywhere, the random and rewired graphs built by the paper's Level-3 controls carry the added columns too, so they stay comparable with the observed graph.
+- **Separate output folder.** The variant writes to `data/focused_audit_calendar/` and `results/calendar_audit/`, and refuses to run against the paper's `data/focused_audit/`.
+
+```bash
+python experiments/run_calendar_audit_experiment.py                  # Levels 1 and 2 (add --null-draws 30 for Level 3)
+```
+
+The runner repeats the paper's core sequence (feature stores, tabular tuning, lag selection, tabular/static/neighbor fits for seeds 0-2, SHAP and ablation, paired bootstrap). It then runs `final_paper_analysis` (incremental utility and feature utilization) on the variant's artifacts.
 
 ## Availability contract
 
@@ -100,7 +140,7 @@ python experiments/smoke_test_models.py               # add --skip-foundation to
 python -m unittest discover -s tests
 ```
 
-The smoke test runs the real command-line entry points for the paper's tabular reference and every added model, including both GNNs with their twins and one null draw per family. It also runs equal-budget tuning of `xgb_calendar` against `xgb_tabular`. It uses a tiny slice: H=7, L=7, seed 0, two validation and two test origins, five GNN epochs, and two equal-budget trials per model. It then builds the evaluation reports and checks the following:
+The smoke test runs the real command-line entry points for the paper's tabular reference and every added model, including both GNNs, Chronos-2 and TabPFN with and without graph inputs, their twins, and one null draw per family. It also runs equal-budget tuning of `xgb_calendar` against `xgb_tabular`, and the calendar-augmented audit (the paper's three XGBoost treatments, Level-1 SHAP, one Level-3 null draw, and the final analysis). It uses a tiny slice: H=7, L=7, seed 0, two validation and two test origins, five GNN epochs, and two equal-budget trials per model. It then builds the evaluation reports and checks the following:
 
 - every model writes predictions in the paper's prediction-file contract
 - those predictions cover exactly the `xgb_tabular` rows
@@ -114,6 +154,7 @@ Everything is written to a temporary folder through `FOCUSED_AUDIT_OUT`. Its err
 - reconciliation coherence
 - that the twin receives no messages
 - that the same seed reproduces the same forecast
+- that the calendar variant keeps the paper's rows and values, adds the new columns only to the `calendar` and `own_history` groups, and patches the null-control builders
 - that equal-budget tuning of `xgb_calendar` reproduces the paper's `train_xgb_best` exactly. This check runs in a fresh interpreter (see the macOS note below).
 
 ## Full runs (use a workstation or server)
@@ -134,6 +175,7 @@ Both scripts run the paper's fixed-capacity benchmark first if it is missing. Ap
 - Chronos-2: about 1 s per origin and mode
 - relational GNN: about 45 s per fit, so about 70 minutes for 10 draws x 3 null families x 3 settings
 - hierarchical GNN: seconds per fit
+- TabPFN on the paper's feature stores: a few minutes per fit on Apple-silicon GPU (MPS) with about 3,800 training rows. That is 27 fits for 3 variants x 3 seeds x 3 settings, plus one per null draw, so use a CUDA GPU for full runs. The smoke test passes `--max-train-rows 400 --n-estimators 1`, options meant only for smoke tests.
 
 Rerunning the paper's pipeline in a different environment can select different tabular settings from the published ones. Here, with Python 3.11 on macOS (pandas 2.3.3, scikit-learn 1.9.0, XGBoost 3.2.0), H=30 selected L=14 instead of L=7. The paper used the same XGBoost version on Windows with pandas 2.2.3 and scikit-learn 1.5.2. Comparisons are always paired within one run, so they stay valid; report the selected settings alongside the results.
 

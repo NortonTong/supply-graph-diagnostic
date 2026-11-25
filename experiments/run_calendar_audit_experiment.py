@@ -1,0 +1,81 @@
+"""Run the paper's three-level audit on the calendar-augmented feature stores.
+
+Same steps, settings, and seeds as the paper's core audit (``run_focused_audit`` plus
+``final_paper_analysis``), but every step runs through ``focused_audit.calendar_audit`` so
+the tabular, static-graph, neighbor-graph, and null-graph XGBoost treatments all receive
+the target-date calendar (in the ``calendar`` group) and weekday-aligned history (in the
+``own_history`` group). Outputs go to a separate folder; the paper's artifacts and code
+are untouched.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+from _experiment_runner import CONFIG, DEFAULT_SEEDS, ROOT, run_module
+
+
+def variant(module: str, *arguments: str) -> None:
+    run_module("calendar_audit", module, *arguments)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "data" / "focused_audit_calendar", help="Variant artifact folder")
+    parser.add_argument("--results-dir", type=Path, default=ROOT / "results" / "calendar_audit")
+    parser.add_argument("--seeds", nargs="+", type=int, default=DEFAULT_SEEDS)
+    parser.add_argument("--controls", action="store_true", help="One random/rewired/permuted control per seed (as run_focused_audit)")
+    parser.add_argument("--null-draws", type=int, default=0, help="Level-3 null bundles per family (paper: 30)")
+    parser.add_argument("--bootstrap-reps", type=int, default=10000)
+    parser.add_argument("--shap-sample", type=int, default=2000)
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args()
+    os.environ["FOCUSED_AUDIT_OUT"] = str(args.out.resolve())
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    common = ("--config", str(CONFIG))
+    force = ("--force",) if args.force else ()
+    seeds = [str(s) for s in args.seeds]
+
+    variant("validate_raw_data", *common)
+    variant("build_panel", *common, *force)
+    variant("build_projected_graph", *common, *force)
+    for h in config["horizons"]:
+        for l in config["lag_windows"]:
+            setting = ("--horizon", str(h), "--lag-window", str(l))
+            variant("build_feature_store", *common, *setting, *force)
+            variant("validate_feature_store", *common, *setting)
+            variant("tune_xgb_tabular", *common, *setting, "--seed", str(config["tuning_seed"]), *force)
+    variant("select_lag_windows", *common, "--seed", str(config["tuning_seed"]), *force)
+    selected = json.loads((args.out / "tuning" / "selected_lag_windows.json").read_text(encoding="utf-8"))
+    settings = sorted((int(h), int(item["lag_window"])) for h, item in selected.items())
+    for h, l in settings:
+        setting = ("--horizon", str(h), "--lag-window", str(l))
+        for seed in seeds:
+            for module in ("train_persistence", "train_xgb_tabular", "train_xgb_static_graph", "train_xgb_neighbor_graph"):
+                variant(module, *common, *setting, "--seed", seed, *force)
+            if args.controls:
+                for kind, module in (("random", "build_random_graph_control"), ("degree_preserving", "build_degree_preserving_control"),
+                                     ("permuted", "build_permuted_neighbor_control")):
+                    variant(module, *common, *setting, "--seed", seed, *force)
+                    variant("train_xgb_graph_control", *common, *setting, "--seed", seed, "--control", kind, *force)
+        variant("explain_graph_features", *common, *setting, "--seed", "0", *force)
+        variant("ablate_graph_features", *common, *setting, "--seed", "0", *force)
+    for seed in seeds:
+        for candidate in ("xgb_static_graph", "xgb_neighbor_graph"):
+            variant("paired_bootstrap", *common, "--candidate", candidate, "--seed", seed, *force)
+    variant("evaluate_predictions", *common, *force)
+    variant("build_paper_outputs", *common, *force)
+    if args.null_draws > 0:
+        variant("run_structural_specificity_controls", *common, "--null-draws", str(args.null_draws), "--seeds", *seeds,
+                "--out-dir", str(args.results_dir / "structural_specificity"), *force)
+    variant("final_paper_analysis", "--audit-root", str(args.out.resolve()), "--results-dir", str(args.results_dir),
+            "--prefix", "calendar_audit", "--settings", ",".join(f"{h}:{l}" for h, l in settings), "--seeds", ",".join(seeds),
+            "--tasks", "incremental_utility", "feature_utilization", "--bootstrap-reps", str(args.bootstrap_reps),
+            "--shap-sample", str(args.shap_sample))
+    print(f"Calendar-augmented audit written to {args.results_dir}")
+
+
+if __name__ == "__main__":
+    main()

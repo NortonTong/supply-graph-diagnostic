@@ -11,8 +11,9 @@ For each graph model:
 * Level 3: the observed graph effect against null-graph draws, using the paper's
   empirical rank ``p = (1 + #{T_b <= T_real}) / (B + 1)`` and median advantage
   ``A = median(T_b) - T_real``.
-* Level 1: learned relation gates or reconciliation weight, and the MAE change when the
-  graph is removed at inference without retraining.
+* Level 1: learned relation gates or reconciliation weight, the MAE change when the graph
+  is removed at inference, or (Chronos-2, TabPFN) the MAE change under within-origin
+  permutation of the graph inputs, all without retraining.
 * Level 2 against ``xgb_tabular`` and the paper's error profile, for comparability with
   the published tables.
 """
@@ -34,6 +35,9 @@ STUDIES = [
     {"model": "hier_subgroup_gnn", "twin": "hier_subgroup_gnn_nograph", "nulls": ["random_groups"]},
     {"model": "relational_stgnn", "twin": "relational_stgnn_nograph", "nulls": ["random", "degree_preserving", "permuted"]},
     {"model": "chronos2_subgroup", "twin": "chronos2_independent", "nulls": ["random_groups"], "unrestricted": "chronos2_all_products"},
+    {"model": "chronos2_neighbor_graph", "twin": "chronos2_tabular", "nulls": ["random", "degree_preserving", "permuted"]},
+    {"model": "tabpfn_static_graph", "twin": "tabpfn_tabular", "nulls": []},
+    {"model": "tabpfn_neighbor_graph", "twin": "tabpfn_tabular", "nulls": ["random", "degree_preserving", "permuted"]},
 ]
 
 
@@ -131,8 +135,8 @@ def level1(model: str, horizon: int, lag_window: int, seeds: list[int]) -> dict 
     if not usage:
         return None
     out = {"model": model, "horizon": horizon, "lag_window": lag_window, "seeds": len(usage)}
-    for key in ("test_mae_increase_when_graph_removed", "val_mae_increase_when_graph_removed", "reconciliation_weight"):
-        if key in usage[0]:
+    for key, value in usage[0].items():
+        if isinstance(value, (int, float)):
             out[key] = float(np.mean([u[key] for u in usage]))
     if "relation_gates" in usage[0]:
         for relation in usage[0]["relation_gates"]:

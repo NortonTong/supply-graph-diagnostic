@@ -13,7 +13,8 @@ def main() -> None:
     )
     parser.add_argument("--seeds", nargs="+", type=int, default=DEFAULT_SEEDS)
     parser.add_argument("--draws", type=int, help="Null draws per family (default: new_models_config.json)")
-    parser.add_argument("--skip-chronos", action="store_true", help="Skip the sub-group-grouped Chronos-2 study.")
+    parser.add_argument("--skip-chronos", action="store_true", help="Skip the Chronos-2 graph studies.")
+    parser.add_argument("--skip-tabpfn", action="store_true", help="Skip the TabPFN graph variants.")
     parser.add_argument("--bootstrap-reps", type=int, default=10000)
     args = parser.parse_args()
 
@@ -26,8 +27,14 @@ def main() -> None:
         for horizon, lag_window in settings:
             run_module("train_graph_models", *common, "--model", model, "--horizon", str(horizon), "--lag-window", str(lag_window),
                        "--graphs", "real", "none", *families, "--seeds", *seeds, *draws)
+    settings_value = ",".join(f"{h}:{l}" for h, l in settings)
     if not args.skip_chronos:
-        run_module("train_chronos2_groups", *common, "--settings", ",".join(f"{h}:{l}" for h, l in settings), "--seeds", *seeds, *draws)
+        run_module("train_chronos2_groups", *common, "--settings", settings_value, "--seeds", *seeds, *draws)
+        run_module("train_chronos2_graph", *common, "--settings", settings_value, "--seeds", *seeds, *draws)
+    if not args.skip_tabpfn:
+        for horizon, lag_window in settings:
+            run_module("train_tabpfn_graph", *common, "--horizon", str(horizon), "--lag-window", str(lag_window),
+                       "--seeds", *seeds, *draws)
     run_module("evaluate_graph_models", *common, "--bootstrap-reps", str(args.bootstrap_reps), "--force")
 
 

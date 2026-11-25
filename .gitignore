@@ -10,6 +10,7 @@ reviewer_revision_outputs/
 paper/tables/
 
 data/focused_audit/
+data/focused_audit_calendar/
 results/final_paper/*
 figures/final_paper/*
 

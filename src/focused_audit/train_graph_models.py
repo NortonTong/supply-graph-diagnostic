@@ -29,8 +29,8 @@ from focused_audit.graph_models import (HierSubgroupGNN, RelationalSTGNN, Snapsh
                                         scored_predictions, tensors)
 from focused_audit.graph_structures import (empty_adjacency, group_assignment, memberships_for, null_adjacency,
                                             random_groups, relation_adjacency, singleton_groups)
-from focused_audit.new_models import PREDICTION_COLUMNS, code_sha256, holiday_calendar_sha256, package_versions, write_predictions
-from focused_audit.train_calendar_ensemble import calendar_feature_frame
+from focused_audit.modeling import columns_for, load_data
+from focused_audit.new_models import PREDICTION_COLUMNS, code_sha256, package_versions, write_predictions
 
 MODELS = ("hier_subgroup_gnn", "relational_stgnn")
 NULLS = {"hier_subgroup_gnn": ("random_groups",), "relational_stgnn": ("random", "degree_preserving", "permuted")}
@@ -92,15 +92,14 @@ def usage(model_name: str, net: torch.nn.Module, snaps: Snapshots, real, empty) 
 def run(config: Config, model: str, horizon: int, lag_window: int, graphs: list[str], seeds: list[int],
         draws: list[int], new_config: dict) -> list[str]:
     spec = new_config["graph_models"]
-    frame, columns = calendar_feature_frame(horizon, lag_window, new_config)
-    snaps = build_snapshots(frame, columns, lag_window, new_config)
+    frame, manifest = load_data(horizon, lag_window)
+    snaps = build_snapshots(frame, columns_for(manifest, "xgb_tabular"), lag_window)
     found = structures(model, snaps, spec)
     shared = {"contract": "fixed pre-registered configuration; early stopping on validation MAE",
-              "configuration": spec, "inputs": snaps.columns, "base_forecast": "weekday_baseline",
+              "configuration": spec, "inputs": "paper GNN inputs: columns_for(manifest, 'xgb_tabular')", "input_columns": snaps.columns,
               "snapshot_origins": len(snaps.origins), "products": len(snaps.nodes),
               "feature_store_sha256": file_sha256(feature_path(horizon, lag_window)),
-              "holiday_calendar_sha256": holiday_calendar_sha256(),
-              "code_sha256": code_sha256("graph_models", "graph_structures", "train_graph_models", "calendar_features"),
+              "code_sha256": code_sha256("graph_models", "graph_structures", "train_graph_models"),
               "versions": package_versions("torch", "pandas", "numpy")}
     written = []
     for graph in graphs:
