@@ -134,25 +134,25 @@ The full run is computationally expensive because it includes XGBoost selection,
 
 See [EXPERIMENT_MANIFEST.md](EXPERIMENT_MANIFEST.md) and [paper/RESULTS.md](paper/RESULTS.md) for the command-to-output map.
 
-## Added models (replica extension)
+## Calendar study (replica extension)
 
-This replica adds models scored on the paper's identical rows, split, lag selection, and seeds, and evaluated with the paper's paired date-block inference:
+This replica adds a study of three model families on the paper's identical rows, split, and seeds, evaluated with the paper's own selection and paired date-block inference ([STUDY.md](STUDY.md)). It is pre-specified but not blind: the calendar inputs were chosen in a pilot scored on the test set.
 
-- **Calendar pipeline:** calendar features (target-date calendar in the `calendar` group, weekday-aligned history in `own_history`) are fixed in every XGBoost variant, and the paper's full framework is run on them with the paper's unchanged code. `xgb_calendar` is its tabular XGBoost.
-- **Chronos-2 v2** against `xgb_calendar`: zero-shot and LoRA fine-tuned, with graph-defined attention groupings, no-graph twins, random-group nulls, and a pre-registered comparison ([PREREGISTRATION_CHRONOS2.md](PREREGISTRATION_CHRONOS2.md)).
-- `chronos2` and `tabpfn_ts`: zero-shot, covariate-aware foundation models in the paper pipeline.
-- Graph models, each with a matched no-graph twin and null-graph controls: a hierarchical product-sub-group GNN with reconciliation (`hier_subgroup_gnn`), a relation-typed spatio-temporal GNN (`relational_stgnn`), Chronos-2 with attention limited to sub-groups (`chronos2_subgroup`), and Chronos-2 and TabPFN with and without the paper's graph-derived features (`chronos2_tabular`/`chronos2_neighbor_graph`, `tabpfn_tabular`/`tabpfn_static_graph`/`tabpfn_neighbor_graph`).
+
+- **Calendar pipeline.** Calendar features are fixed in every XGBoost and GNN model: the target-date calendar is added to the `calendar` group, and weekday-aligned history to `own_history`. The paper's full framework runs on them with the paper's unchanged code. `xgb_calendar`, the pipeline's tabular XGBoost, is the reference.
+- **Families.** Each family has a matched no-graph twin, the paper's 24-trial budget per tuned model, and Level-1 and Level-3 diagnostics for its main graph variants:
+  - XGBoost;
+  - GraphSAGE, GAT, and R-GCN on the paper's GNN inputs;
+  - Chronos-2, zero-shot and LoRA fine-tuned, with graph-defined attention groupings and neighbour covariates.
+- **Pre-registration.** H1 (does the GNN or Chronos-2 family beat `xgb_calendar`?) and H2 (does each family's best graph model beat its twin?) are pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md), with the Holm correction. Results stay provisional until every planned run is done.
 
 ```bash
-python -m pip install -r requirements-chronos.txt      # calendar pipeline + Chronos-2 v2 (Windows and macOS)
-python experiments/smoke_test_models.py --calendar-only # calendar pipeline + Chronos-2 v2 on a tiny slice
-python experiments/run_calendar_audit_experiment.py     # full runs: use a workstation or server
-python experiments/run_chronos2_calendar_experiment.py
+python -m pip install -r requirements-study.txt         # macOS; not yet run on Windows
+python experiments/run_study.py --smoke                 # every stage on a tiny slice
+python experiments/run_study.py --stage data xgb evaluate report   # then gnn / chronos2, reporting after each
 ```
 
-See NEW_MODELS.md for the Windows and macOS quick start.
-
-See [NEW_MODELS.md](NEW_MODELS.md) for definitions, the availability contract, evaluation outputs, compute notes, and licences. The paper's code, data, and archived evidence are unchanged apart from an optional `FOCUSED_AUDIT_OUT` output-folder override.
+See [STUDY.md](STUDY.md) for the Windows and macOS quick start, stage-by-stage runs, outputs, and licences. The paper's code, data, and archived evidence are unchanged apart from an optional `FOCUSED_AUDIT_OUT` output-folder override.
 
 ## How to cite
 

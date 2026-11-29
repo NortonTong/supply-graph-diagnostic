@@ -21,41 +21,43 @@ The goal is to improve the accuracy of daily product-level sales-order forecasts
 | Neighbor-graph XGBoost | static + mean neighbour sales per relation (lags 1/7/14/30) |
 | GraphSAGE / GAT | lag features on a 40-node graph per day (paper results; not re-run) |
 
-## 3. Added models
+## 3. Study design: three model families under the paper's framework
 
-**A. Non-graph accuracy models**
+**Information.** For XGBoost and the GNNs, the paper's tabular inputs are extended with two feature groups:
 
-| Model | Input added | Output |
-|---|---|---|
-| `xgb_calendar` | tabular XGBoost + **target-day** weekday/month/holiday/Eid/days-from-Eid + same-weekday history | point forecast |
-| `chronos2` | Chronos-2 (pretrained transformer, zero-shot): sales history + other 3 operations + future calendar | median forecast |
-| `tabpfn_ts` | TabPFN-TS (pretrained, zero-shot): sales history + future calendar | median forecast |
+- the target-day calendar (target weekday, month, public holiday, Eid holiday, days from Eid), added to the *calendar* group;
+- same-weekday history (last, mean-of-2, mean-of-4, median-of-4, ratio to the recent level), added to the *own-history* group.
 
-Calendar features are now fixed in every XGBoost variant (calendar pipeline). `xgb_calendar` is that pipeline's tabular XGBoost, tuned with the paper's 48-point grid on the calendar features and evaluated with the paper's full framework, including equal-budget tuning. **Chronos-2 v2** (zero-shot and LoRA fine-tuned, with attention groupings independent / all / group / sub-group and random-group nulls) is compared with `xgb_calendar` under a pre-registered plan (`PREREGISTRATION_CHRONOS2.md`).
+The paper's code is reused unchanged through a wrapper, so every XGBoost treatment and null-graph model receives these features, and Level 1 attributes them to those two groups. `xgb_calendar`, the tabular XGBoost on these features, is the reference. These inputs were chosen in a pilot scored on the test set, so the study is pre-specified but not blind ("Prior looks" in `PREREGISTRATION.md`).
 
-**B. Graph-aware models.** Each graph model is paired with a **no-graph twin** (same learner, inputs, configuration, and seeds, with the graph removed), so the paired error difference isolates the graph's contribution (Level 2). Each model also gets a usage diagnostic (Level 1) and null-graph controls (Level 3).
+**Three families.** In each family, every graph model has a **no-graph twin**: the same learner, inputs, search, and seeds, with the graph removed. The paired error difference against the twin is the graph's effect (Level 2).
 
-| Graph model | No-graph twin | Input | Graph use | Level 1 | Level-3 nulls |
-|---|---|---|---|---|---|
-| `hier_subgroup_gnn` | singleton sub-groups | paper GNN inputs* | product -> sub-group -> product messages; forecasts the sub-group total and reconciles products toward it; occurrence head for zero days | reconciliation weight; MAE change when graph removed | random sub-groups (same sizes) |
-| `relational_stgnn` | empty graph | paper GNN inputs* | temporal encoder over the 4 x L lags; attention per relation (sub-group, group, plant, storage) with learned gates | relation gates; MAE change when graph removed | random, rewired, permuted |
-| `chronos2_subgroup` | Chronos-2, each product alone | `chronos2` inputs | Chronos-2 attention limited to sub-group siblings (also compared with attention over all 40 products) | - | random sub-groups (same sizes) |
-| `chronos2_neighbor_graph` | `chronos2_tabular` | `chronos2` inputs | adds the paper's neighbour block as covariates: mean daily sales of neighbours per relation, up to *t-1* | MAE change when neighbour series are shuffled across products | random, rewired, permuted |
-| `tabpfn_static_graph` | `tabpfn_tabular` | paper tabular XGBoost columns | adds the paper's static graph descriptors (degree, PageRank, ...) | - | - |
-| `tabpfn_neighbor_graph` | `tabpfn_tabular` | paper tabular XGBoost columns | adds static descriptors and the paper's neighbour-sales features | MAE change when static/neighbour columns are shuffled across products | random, rewired, permuted (the paper's own null feature stores) |
+| Family | No-graph twin | Graph variants | Search (validation only) |
+|---|---|---|---|
+| XGBoost | `xgb_calendar` | + static graph descriptors; + neighbour-sales features | first 24 of the paper's 48 grid points |
+| GNN | the same network on an empty graph | GraphSAGE, GAT, R-GCN (relation-typed) on the paper's GNN inputs | first 24 of the paper's configurations (36; 72 for GAT) |
+| Chronos-2 (pretrained time-series transformer) | each product alone | attention across all products, the product group, or the sub-group; neighbour sales as covariates | zero-shot, and LoRA fine-tuned on SG-24 training dates |
 
-\*Paper GNN inputs, identical to the paper's GraphSAGE/GAT sensitivity models: own lags and rolling stats of the 4 operations, origin weekday/month, and metadata, z-scored on training rows with missing values set to 0. The output is raw sales trained with an MAE loss. No calendar, holiday, or weekday-history features are used, so the GNNs differ from the paper's GNNs only in how they use the graph.
+Model details:
 
-The output of every graph model is the same point forecast of sales on day *t+H*. Chronos-2 is zero-shot: its cross-learning mode is chosen on validation for the twin and reused for the graph version. Static descriptors are constant over time, so Chronos-2 has no static-graph version. TabPFN is TabPFN-v2 (the backbone of TabPFN-TS) trained in context on the same rows and columns as the paper's three XGBoost variants, with one shared configuration and median forecasts.
+- **GNN scale.** Graph models and twins predict relative to each product's recent sales level. This is meant to prevent the near-zero collapse of the paper's GAT and DCRNN (test bias -491 and -603 at H=7). The paper's GraphSAGE did not collapse: at H=7 it was the most accurate model of the paper's equal-budget comparison (350.3 against 375.7 for tabular XGBoost), but it was less accurate at H=14 (424.2 against 346.9) and H=30 (416.9 against 393.2).
+- **Chronos-2** receives series instead: the full history rather than at most 30 days, but no product metadata. H1 therefore compares approaches, not learners on equal inputs. Its series are:
+  - sales history;
+  - the other three operations up to *t-1*;
+  - the known future calendar.
+- **Level 1 (usage):** the MAE change when the graph is removed or shuffled at inference.
+- **Level 3 (specificity):** 10 null draws per target (neighbor-graph XGBoost, each GNN, and the Chronos-2 group, sub-group, and neighbour variants): random, degree-preserving, and permuted graphs, or random groupings with the same sizes.
 
-**C. Calendar-augmented audit.** The paper's own audit is rerun with two groups of inputs added:
+**Pre-registered hypotheses** (`PREREGISTRATION.md`, fixed before the full runs):
 
-- the target-day calendar (target weekday, month, public holiday, Eid holiday, days from Eid), added to the *calendar* group
-- same-weekday history (last, mean-of-2, mean-of-4, median-of-4, ratio to the recent level), added to the *own-history* group
+- **H1:** per horizon, the validation-best model of the GNN and Chronos-2 families against `xgb_calendar` (6 tests).
+- **H2:** per horizon, each family's validation-best graph model against its twin (9 tests).
 
-The new inputs reach every XGBoost treatment (tabular, static, neighbor) and the null-graph models, so feature parity holds and Level 1 (SHAP) attributes them to those two groups. The paper's code is reused unchanged through a wrapper, with outputs in a separate folder. The TabPFN variants can be run on these augmented stores too.
+A result is confirmed only when the whole study is complete, the paired 95% date-block interval is below zero, the gain is at least 5%, and the result survives the Holm correction. Product strata, a sensitivity analysis without the likely data cut-off dates (8-9 August), and the paper's error profile are also reported.
 
-## 4. Current results (full test set, 3 seeds, test MAE)
+**Runs.** `experiments/run_study.py` runs one stage or family at a time, and the report is rebuilt after each stage, so results can be reported as they arrive. Until every planned run is done, reports are marked provisional and confirm nothing, because finishing a family can change which of its models validation selects.
+
+## 4. Preliminary results (earlier versions; full test set, 3 seeds, test MAE)
 
 H=30 uses L=14, selected on validation in our rerun; the paper selected L=7.
 
@@ -68,7 +70,18 @@ H=30 uses L=14, selected on validation in our rerun; the paper selected L=7.
 | `xgb_calendar` (earlier version: reused the non-calendar tuning) | 324.2 | 329.6 | 367.4 | +14.1% / +8.1% / +4.5% |
 | `chronos2` (zero-shot) | 329.1 | **297.0** | **322.9** | +12.8% / **+17.2%** / **+16.1%** |
 
-The tabular baseline reproduces the paper closely at H=7 and H=14. On the paper's original split, a pilot found that adding the target-day calendar and weekday history to tabular XGBoost lowered MAE by 11.2%, 5.8%, and 7.3% at H = 7, 14, and 30, with the paired 95% interval below zero at H=7. Paired 95% intervals for the table above have not been computed yet. The remaining models have so far only passed end-to-end smoke tests on a tiny data slice: TabPFN-TS, both GNNs, the Chronos-2 and TabPFN graph variants with their twins and nulls, equal-budget tuning, and the calendar-augmented audit. Their full runs are planned on a GPU server.
+The tabular baseline reproduces the paper closely at H=7 and H=14. On the paper's original split, a pilot found that adding the target-day calendar and weekday history to tabular XGBoost lowered MAE by 11.2%, 5.8%, and 7.3% at H = 7, 14, and 30, with the paired 95% interval below zero at H=7.
+
+These numbers come from earlier versions: `xgb_calendar` reused the tuning of the non-calendar tabular model, and `chronos2` was zero-shot, with cross-learning chosen on validation. Paired 95% intervals of delta MAE for zero-shot `chronos2`:
+
+| Against | H=7 | H=14 | H=30 |
+|---|---|---|---|
+| Tabular XGBoost | [-105.7, 6.5] | [-117.5, -4.1] | [-108.3, -6.4] |
+| `xgb_calendar` | [-55.7, 74.7] | [-80.6, 24.6] | [-107.1, 25.9] |
+
+Zero-shot Chronos-2 is better than the paper's tabular XGBoost at H=14 and H=30, but not distinguishable from `xgb_calendar` at any horizon. The intervals of the other rows have not been computed. The table omits forecasts that are not part of the study; some of them scored better than `xgb_calendar` on this test set (listed under "Prior looks" in `PREREGISTRATION.md`).
+
+All three families have passed end-to-end smoke tests on a tiny data slice. No full run of the study has been made.
 
 ## 5. Expected results and why
 
@@ -76,21 +89,19 @@ The tabular baseline reproduces the paper closely at H=7 and H=14. On the paper'
    - SG-24 sales follow a strong weekly cycle: Friday is the Bangladesh weekend, with about 99% of product-days at zero.
    - There are multi-day closures at both Eids, and the test period contains Eid-ul-Azha.
    - The paper's features only include the *origin* weekday and no holidays, so they cannot anticipate these zero days.
-2. **Foundation models should help most at longer horizons.** Chronos-2 is already the best single model at H=30 without any training on SG-24. Pretrained models bring priors that 221 days of data cannot provide; GAT (trained from scratch) was 54-74% worse in the paper.
-3. **Graph effects should stay small and mixed for micro-MAE, especially once calendar effects are modelled.**
-   - Even without calendar features, graph XGBoost changes MAE by only -2.3% to +0.3% here.
+2. **H1: a confirmed win over `xgb_calendar` is uncertain.**
+   - Zero-shot Chronos-2 had 10-12% lower MAE at H=14 and H=30, but its intervals against `xgb_calendar` include zero. With 45 test dates, a gain of roughly 16-20% would be needed for the interval to exclude zero, before the Holm correction.
+   - Fine-tuning on SG-24 training dates may add to the gain; this has not been tested on the full test set.
+   - The GNNs read the same columns as `xgb_calendar`. The paper's GraphSAGE beat tabular XGBoost at H=7, so a GNN win there cannot be ruled out.
+3. **H2: graph effects should be small and mixed for micro-MAE once calendar effects are modelled.**
    - In training data, products in the same **sub-group** co-move strongly (weekly correlation 0.55, against 0.11 for random pairs). But a neighbour's *past* sales add almost nothing beyond a product's own past.
    - The paper's graph is 88% dense, so most edges carry little information.
-   - Graph benefit is therefore most likely to show for small and intermittent products (scale-free metrics, product strata) and in models that pool same-day co-movement (hierarchical sub-group GNN, sub-group-grouped Chronos-2), not in lag-based neighbour features.
-4. **The GNNs should score close to the paper's GraphSAGE and below the calendar-aware models.** They now use the paper's GNN inputs, which carry no target-day calendar or holiday information. Their value lies in the graph effect against the no-graph twin, which is the framework's Level-2 estimand. The hierarchical sub-group GNN is the most likely to show one, because it pools same-day sub-group co-movement instead of relying on lagged neighbour values.
-5. **The graph versions of Chronos-2 and TabPFN should behave like the graph XGBoost: small and mixed gains against their twins.**
-   - Their graph inputs are the paper's lag-based neighbour features, which add little beyond own history.
-   - If gains appear, the null controls show whether they depend on the observed graph or only on generic cross-product mixing.
-   - Chronos-2's cross-learning across all products already helps, as validation selected it at every horizon. Comparing sub-group-only attention, all-product attention, and random groups separates graph structure from generic pooling.
-6. **The calendar-augmented audit should lower the graph features' SHAP share and Level-2 gains.** Part of what dense-graph neighbour averages capture is the shared weekly and holiday pattern, which the calendar features now explain directly. If graph gains disappear while the no-graph twins and null graphs perform equally, that supports the paper's conclusion that the graph is used but has limited utility and specificity.
+   - Part of what neighbour averages captured is the shared weekly and holiday pattern, which the calendar features now explain directly.
+   - If a graph effect appears, it is most likely in models that pool same-day co-movement (sub-group attention in Chronos-2, message passing in the GNNs) and for products with siblings, not in lag-based neighbour features. Products without siblings are a negative control.
+4. **Level 3 should separate graph structure from generic pooling.** If random groupings or rewired graphs help as much as the real graph, the benefit comes from pooling across products, not from the product relations. With 10 draws, Level 3 is descriptive: the smallest attainable empirical p is 1/11.
 
 ## 6. Next steps
 
-- Run the full experiments on a GPU server: `run_new_models_experiment.py --equal-budget`, `run_graph_models_experiment.py`, and `run_calendar_audit_experiment.py`.
-- Report paired date-block 95% intervals, Levels 1-3 for every graph model, and results by product stratum.
-- Check robustness with expanding-window folds.
+1. Run the stages on a GPU server in this order, reporting after each: `data` and `xgb`, then `gnn`, `chronos2`, and finally `framework` (`python experiments/run_study.py --stage <stage> evaluate report`).
+2. Report H1 and H2 with their intervals and corrections, then Levels 1 and 3, product strata, and the error profile.
+3. List any deviation from the pre-registration with its reason.

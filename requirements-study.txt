@@ -1,0 +1,11 @@
+# Calendar study (experiments/run_study.py): every family. Works on Windows, macOS, and Linux.
+# `pip install torch` gives a CPU build on Windows; for an NVIDIA GPU install the CUDA build first
+# from https://pytorch.org/get-started/locally/ and then this file. Model packages are pinned
+# because their releases change forecasts.
+#   xgb / framework stages: requirements-core.txt is enough
+#   gnn stage:              + torch, torch-geometric
+#   chronos2 stage:         + torch, chronos-forecasting, peft (LoRA; without peft Chronos-2
+#                             silently falls back to full fine-tuning)
+-r requirements.txt
+chronos-forecasting==2.3.2
+peft==0.22.0

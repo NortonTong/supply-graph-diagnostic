@@ -28,11 +28,9 @@ The verification script checks the published row counts, three-seed aggregation,
 | Equal-budget and GNN sensitivity | `focused_audit.run_fair_tuning_sensitivity` | trials, selections, paired comparisons, and manifests |
 | Graph-density sensitivity | `focused_audit.run_sparsification_experiment` | density-specific graphs, predictions, and summaries |
 | Final revision orchestration | `experiments/run_revision_sensitivity_experiments.py` | fair-tuning, GNN, density, and provenance outputs |
-| Added models (replica extension) | `experiments/run_new_models_experiment.py` | zero-shot `chronos2`, `tabpfn_ts` in the paper pipeline, and `results/new_models/` paired inference and error profiles |
-| Added graph models (replica extension) | `experiments/run_graph_models_experiment.py` | graph models, no-graph twins, null-graph draws, and `results/graph_models/` graph-effect, Level-1/2/3 audits |
-| Calendar pipeline (replica extension) | `experiments/run_calendar_audit_experiment.py` | the paper's full framework (Levels 1-3, equal budget, folds, density, error profile) with calendar features fixed in every XGBoost variant; `xgb_calendar` = its tabular model; `results/calendar_audit/` |
-| Chronos-2 v2 vs `xgb_calendar` (replica extension) | `experiments/run_chronos2_calendar_experiment.py` | zero-shot and LoRA fine-tuned Chronos-2 with graph groupings, twins, nulls, and the pre-registered comparison in `results/calendar_audit/chronos2/` |
-| Smoke test of every added model | `experiments/smoke_test_models.py` | temporary end-to-end run on a tiny slice; no results |
+| Calendar pipeline at fixed capacity (replica extension) | `experiments/run_study.py --stage data framework` (or `experiments/run_calendar_audit_experiment.py`) | the paper's full framework (Levels 1-3, folds, density, error profile) with calendar features fixed in every XGBoost variant; `xgb_calendar` = its tabular model; `results/calendar_audit/` |
+| Calendar study (replica extension) | `experiments/run_study.py --stage xgb gnn chronos2 evaluate report` | XGBoost, GNN, and Chronos-2 families with no-graph twins, 24 trials per tuned model, Level-1 usage, and 10 null draws for the Level-3 targets; pre-registered H1/H2 (`PREREGISTRATION.md`) in `results/study/` |
+| Smoke test of the study | `experiments/run_study.py --smoke` | every stage on a tiny slice in a temporary folder; no results |
 
 ## Frozen final contract
 

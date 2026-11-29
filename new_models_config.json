@@ -2,47 +2,34 @@
   "holiday_calendar": "data/calendar/bangladesh_public_holidays_2023.csv",
   "eid_distance_clip_days": 10,
   "recent_window_days": 28,
-  "chronos2": {
-    "model_id": "amazon/chronos-2",
-    "modes": [
-      "independent",
-      "cross_learning"
+  "study": {
+    "null_draws": 10,
+    "null_kinds": [
+      "random",
+      "degree_preserving",
+      "permuted"
     ],
-    "selection_split": "val",
-    "quantile": 0.5,
-    "device": "cpu",
-    "batch_size": 1024
+    "alpha": 0.05,
+    "practical_gain": 0.05,
+    "settings": "full",
+    "excluded_target_dates_sensitivity": [
+      "2023-08-08",
+      "2023-08-09"
+    ]
   },
-  "tabpfn_ts": {
-    "model_version": "v2",
-    "output_selection": "median",
-    "max_context_length": 4096
-  },
-  "graph_models": {
-    "hierarchy_relation": "sub_group",
-    "relations": [
-      "sub_group",
-      "group",
-      "plant",
-      "storage_location"
+  "gnn": {
+    "archs": [
+      "graphsage",
+      "gat",
+      "rgcn"
     ],
-    "hidden_channels": 64,
-    "dropout": 0.1,
-    "learning_rate": 0.001,
-    "weight_decay": 0.0001,
     "epochs": 300,
     "patience": 40,
-    "group_loss_weight": 0.5,
-    "occurrence_loss_weight": 0.1,
-    "null_draws": 10,
-    "rewire_swaps_per_edge": 5,
-    "rewire_tries_per_edge": 150
+    "device": "cpu",
+    "output_scale_column": "own_sales_order_roll{L}_mean",
+    "grid": "paper gnn_grid (GAT grid for gat, GraphSAGE grid otherwise)"
   },
-  "chronos2_groups": {
-    "null_draws": 10,
-    "check_atol": 0.05
-  },
-  "chronos2_calendar": {
+  "chronos2": {
     "model_id": "amazon/chronos-2",
     "quantile": 0.5,
     "device": "auto",
@@ -51,9 +38,9 @@
       "independent",
       "all",
       "group",
-      "subgroup"
+      "subgroup",
+      "neighbor"
     ],
-    "null_draws": 10,
     "finetune": {
       "mode": "lora",
       "lora_r": 8,
@@ -62,6 +49,7 @@
       "num_steps": 500,
       "batch_size": 256,
       "selection": "best validation loss, evaluated every 100 steps"
-    }
+    },
+    "finetune_null_refit": true
   }
 }

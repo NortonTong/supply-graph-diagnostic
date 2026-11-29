@@ -29,7 +29,7 @@ from focused_audit import preprocessing
 from focused_audit.calendar_features import (CALENDAR_COLUMNS, WEEKDAY_COLUMNS, add_target_calendar, add_weekday_history,
                                              load_new_models_config)
 from focused_audit.common import OUT, ROOT
-from focused_audit.new_models import holiday_calendar_sha256
+from focused_audit.study_common import holiday_calendar_sha256
 
 PAPER_MAKE_FEATURES = preprocessing.make_features
 VARIANT = "calendar_augmented"

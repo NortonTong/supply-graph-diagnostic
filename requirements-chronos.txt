@@ -1,7 +1,0 @@
-# Calendar pipeline + Chronos-2 v2 (experiments/run_chronos2_calendar_experiment.py).
-# Works on Windows and macOS. `pip install torch` gives a CPU build on Windows; for an NVIDIA GPU
-# install the CUDA build first from https://pytorch.org/get-started/locally/ and then this file.
--r requirements-core.txt
-torch>=2.2
-chronos-forecasting==2.3.2
-peft==0.22.0

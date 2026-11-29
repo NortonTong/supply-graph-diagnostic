@@ -38,9 +38,14 @@ def variant(module: str, *arguments: str) -> None:
     run_module("calendar_audit", module, *arguments)
 
 
-def core(config: dict, out: Path, seeds: list[str], force: tuple[str, ...], controls: bool) -> list[tuple[int, int]]:
+def selected(out: Path) -> list[tuple[int, int]]:
+    payload = json.loads((out / "tuning" / "selected_lag_windows.json").read_text(encoding="utf-8"))
+    return sorted((int(h), int(item["lag_window"])) for h, item in payload.items())
+
+
+def core(config: dict, config_file: Path, out: Path, seeds: list[str], force: tuple[str, ...], controls: bool) -> list[tuple[int, int]]:
     """Feature stores, tuning, lag selection, fixed-capacity fits, Level 1, paired bootstrap."""
-    common = ("--config", str(CONFIG))
+    common = ("--config", str(config_file))
     variant("validate_raw_data", *common)
     variant("build_panel", *common, *force)
     variant("build_projected_graph", *common, *force)
@@ -51,8 +56,7 @@ def core(config: dict, out: Path, seeds: list[str], force: tuple[str, ...], cont
             variant("validate_feature_store", *common, *setting)
             variant("tune_xgb_tabular", *common, *setting, "--seed", str(config["tuning_seed"]), *force)
     variant("select_lag_windows", *common, "--seed", str(config["tuning_seed"]), *force)
-    selected = json.loads((out / "tuning" / "selected_lag_windows.json").read_text(encoding="utf-8"))
-    settings = sorted((int(h), int(item["lag_window"])) for h, item in selected.items())
+    settings = selected(out)
     for h, l in settings:
         setting = ("--horizon", str(h), "--lag-window", str(l))
         for seed in seeds:
@@ -76,13 +80,15 @@ def core(config: dict, out: Path, seeds: list[str], force: tuple[str, ...], cont
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--out", type=Path, default=VARIANT_ROOT, help="Calendar pipeline artifact folder")
     parser.add_argument("--results-dir", type=Path, default=RESULTS)
     parser.add_argument("--seeds", nargs="+", type=int, default=DEFAULT_SEEDS)
     parser.add_argument("--core-only", action="store_true",
                         help="Only feature stores, tuning, lag selection, fixed-capacity fits, and Level 1")
+    parser.add_argument("--skip-core", action="store_true", help="Core already built (run_study.py --stage data)")
     parser.add_argument("--controls", action="store_true", help="Also one random/rewired/permuted control per seed")
-    parser.add_argument("--null-draws", type=int, default=30, help="Level-3 null bundles per family (paper: 30)")
+    parser.add_argument("--null-draws", type=int, help="Level-3 null bundles per family (default: study.null_draws; paper: 30)")
     parser.add_argument("--folds", type=int, default=3, help="Expanding-window folds (0 to skip)")
     parser.add_argument("--skip-equal-budget", action="store_true")
     parser.add_argument("--skip-density", action="store_true")
@@ -93,13 +99,15 @@ def main() -> None:
     out = args.out.resolve()
     os.environ["FOCUSED_AUDIT_OUT"] = str(out)
     os.environ["PYTHONUTF8"] = "1"
-    config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    common = ("--config", str(CONFIG))
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    common = ("--config", str(args.config))
+    if args.null_draws is None:
+        args.null_draws = int(json.loads((ROOT / "new_models_config.json").read_text(encoding="utf-8"))["study"]["null_draws"])
     force = ("--force",) if args.force else ()
     seeds = [str(s) for s in args.seeds]
     results = args.results_dir.resolve()
 
-    settings = core(config, out, seeds, force, args.controls)
+    settings = selected(out) if args.skip_core else core(config, args.config, out, seeds, force, args.controls)
     if args.core_only:
         print(f"Calendar pipeline core written to {out}")
         return
